@@ -113,6 +113,39 @@ def _safe_name(name: str) -> str:
     return keep[:60].rstrip(" .") or "docking"
 
 
+def _example_projects(root: Path):
+    """Expose the bundled results without copying them into a user's projects."""
+    for code in ("1iep", "1s63"):
+        folder = root / code
+        required = ("receptor.pdbqt", "ligand.pdbqt", "vina_out.pdbqt", "receptor.box.txt")
+        if folder.is_symlink() or any((folder / f).is_symlink() or not (folder / f).is_file()
+                                      for f in required):
+            continue
+        try:
+            lines = (folder / "receptor.box.txt").read_text(encoding="utf-8-sig").splitlines()
+            box = {key.strip(): value.strip() for key, _, value in
+                   (line.partition("=") for line in lines)}
+            center = _numbers([box["center_" + axis] for axis in "xyz"], "center")
+            size = _numbers([box["size_" + axis] for axis in "xyz"], "size")
+            poses = parse_vina_out((folder / "vina_out.pdbqt").read_text(encoding="utf-8"))
+        except (KeyError, OSError, ValueError):
+            continue
+        if not poses:
+            continue
+        yield folder, {
+            "id": "example-" + code,
+            "name": code.upper(),
+            "example": True,
+            "created": "",
+            "engine": "vina",
+            "engine_label": ENGINE_LABELS["vina"],
+            "center": list(center),
+            "size": list(size),
+            "poses": [{"mode": p.mode, "affinity": p.affinity, "rmsd_lb": p.rmsd_lb,
+                       "rmsd_ub": p.rmsd_ub} for p in poses],
+        }
+
+
 class DockingServer(ThreadingHTTPServer):
     """A plain server, except that Windows must refuse a port that is taken.
 
@@ -130,6 +163,7 @@ class DockingHandler(BaseHTTPRequestHandler):
     projects_root: Path = Path("./projects")
     work_root: Path = Path("./.ligand-docking-tmp")
     engine_paths: dict = {}
+    examples: tuple = ()
 
     def log_message(self, fmt, *args):
         pass
@@ -276,6 +310,7 @@ class DockingHandler(BaseHTTPRequestHandler):
 
     # ---------------------------------------------------------- results round trip
     def _projects(self):
+        yield from self.examples
         if not self.projects_root.is_dir():
             return
         for folder in sorted(self.projects_root.iterdir(), reverse=True):
@@ -287,21 +322,32 @@ class DockingHandler(BaseHTTPRequestHandler):
             except (OSError, ValueError):
                 continue
             key = meta.get("id")
-            if isinstance(key, str) and key and folder.name.startswith(key + "-"):
+            if isinstance(key, str) and key and not key.startswith("example-") and folder.name.startswith(key + "-"):
+                meta.pop("example", None)
                 yield folder, meta
 
-    def _find_project(self, project_id: str) -> Path:
+    def _find_project(self, project_id: str) -> tuple[Path, dict]:
         if not project_id:
             raise ValueError("missing project id")
         for folder, meta in self._projects():
             if meta["id"] == project_id:
-                return folder
+                return folder, meta
         raise FileNotFoundError(f"project {project_id} not found")
+
+    @staticmethod
+    def _result_path(folder: Path, meta: dict, name: str) -> Path:
+        if name not in ("receptor.pdbqt", "ligand.pdbqt", "poses.pdbqt"):
+            raise ValueError("Unknown project file.")
+        if meta.get("example") and name == "poses.pdbqt":
+            name = "vina_out.pdbqt"
+        path = folder / name
+        if not path.is_file() or path.is_symlink():
+            raise FileNotFoundError(f"{name} is not in this project")
+        return path
 
     def _export_zip(self, project_id: str) -> bytes:
         """One zip that can be imported back: the project files plus a readable copy."""
-        folder = self._find_project(project_id)
-        meta = json.loads((folder / "project.json").read_text(encoding="utf-8"))
+        folder, meta = self._find_project(project_id)
         scores = ["mode,affinity_kcal_per_mol,rmsd_lower_bound_A,rmsd_upper_bound_A"]
         for pose in meta.get("poses", []):
             scores.append(",".join("" if pose.get(key) is None else (
@@ -321,10 +367,13 @@ class DockingHandler(BaseHTTPRequestHandler):
         ])
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-            for name in ("project.json", "receptor.pdbqt", "ligand.pdbqt", "poses.pdbqt"):
-                path = folder / name
-                if path.is_file() and not path.is_symlink():
-                    archive.write(path, name)
+            archive.writestr("project.json", json.dumps(meta, indent=2))
+            for name in ("receptor.pdbqt", "ligand.pdbqt", "poses.pdbqt"):
+                try:
+                    path = self._result_path(folder, meta, name)
+                except FileNotFoundError:
+                    continue
+                archive.write(path, name)
             archive.writestr("scores.csv", "\n".join(scores) + "\n")
             archive.writestr("README.txt", readme)
         return buffer.getvalue()
@@ -559,16 +608,13 @@ class DockingHandler(BaseHTTPRequestHandler):
         return [meta for _, meta in self._projects()]
 
     def _project_file(self, project_id: str, name: str) -> Path:
-        target = self._find_project(project_id) / name
-        if not target.is_file() or target.is_symlink():
-            raise FileNotFoundError(f"{name} is not in this project")
-        return target
+        folder, meta = self._find_project(project_id)
+        return self._result_path(folder, meta, name)
 
     def _load_project(self, project_id: str) -> dict:
-        folder = self._find_project(project_id)
-        meta = _object((folder / "project.json").read_text(encoding="utf-8"))
-        receptor = self._project_file(project_id, "receptor.pdbqt")
-        output = self._project_file(project_id, "poses.pdbqt")
+        folder, meta = self._find_project(project_id)
+        receptor = self._result_path(folder, meta, "receptor.pdbqt")
+        output = self._result_path(folder, meta, "poses.pdbqt")
         poses = parse_vina_out(output.read_text(encoding="utf-8", errors="ignore"))
         if not poses:
             raise ValueError("No readable poses in this project.")
@@ -594,6 +640,7 @@ def run_server(page: dict, *, host: str = "127.0.0.1", port: int = 8766,
     DockingHandler.page = page
     DockingHandler.work_root = work_root
     DockingHandler.projects_root = projects_root
+    DockingHandler.examples = tuple(_example_projects(Path(__file__).resolve().parents[1] / "examples"))
     DockingHandler.engine_paths = {"vina": vina, "smina": smina}
 
     try:

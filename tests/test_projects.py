@@ -25,6 +25,30 @@ class ProjectTests(unittest.TestCase):
         self.handler = object.__new__(serve.DockingHandler)
         self.handler.projects_root = self.root / "projects"
         self.handler.work_root = self.root / "work"
+        self.handler.examples = ()
+
+    def test_examples_are_read_only_and_exportable(self):
+        self.handler.examples = tuple(serve._example_projects(EXAMPLE.parent))
+        projects = self.handler._list_projects()
+        self.assertEqual([p["name"] for p in projects], ["1IEP", "1S63"])
+        for project in projects:
+            key = project["id"]
+            self.assertTrue(project["example"])
+            self.assertEqual(len(project["center"]), 3)
+            loaded = self.handler._load_project(key)
+            self.assertEqual(len(loaded["poses"]), len(project["poses"]))
+            self.assertTrue(loaded["receptor_pdb"])
+            with zipfile.ZipFile(io.BytesIO(self.handler._export_zip(key))) as archive:
+                self.assertEqual(archive.read("poses.pdbqt"),
+                                 self.handler._project_file(key, "poses.pdbqt").read_bytes())
+                restored = self.handler._results_from_zip(archive)
+                self.assertEqual(restored["project"]["poses"], project["poses"])
+                self.assertEqual(set(restored["files"]), {"receptor.pdbqt", "ligand.pdbqt"})
+        self.assertFalse(self.handler.projects_root.exists())
+
+    def test_missing_example_data_is_optional(self):
+        (self.root / "1iep").mkdir()
+        self.assertEqual(list(serve._example_projects(self.root)), [])
 
     def test_project_round_trip_with_identical_filenames(self):
         def fake(engine, receptor, ligand, output, **kwargs):

@@ -77,12 +77,22 @@ imported on 3.8), so run that command from the repository root.
 
 ## Use
 
+**Open an example.** In *Docking → Projects → Examples*, select **1IEP** or
+**1S63** to see the bundled results. Each opens with its own structures,
+scores and box settings. The examples are read-only. Your projects appear
+separately under *Saved runs*.
+
 **Build or import a ligand.** In the *Structure builder* tab draw the molecule, or
 paste a SMILES / InChI / molblock / SDF into the Import card, or drop a file on it.
 Press *Build 3D* to see the structure and its properties. Use *Save SDF*,
 *Save PDB* or *Copy SMILES* to export it. *Send to docking* opens the other tab
 with this structure selected. *Clear the drawing* keeps a copy that *Restore
 the drawing* puts back.
+
+**Inspect the 3D structure.** Drag to rotate the preview or scroll to zoom.
+The *Spin* checkbox beside *3D structure* controls automatic rotation in this
+preview independently of the Docking views. *Reset view* stops rotation,
+restores the original orientation and fits the structure back in the centre.
 
 **Set the box and run.** In *Docking → Setup*, choose a receptor (`.pdb`, `.cif`,
 `.pdbqt`) and a ligand (`.pdbqt`, `.sdf`, `.mol`, `.mol2`, `.smi`, `.pdb`), adjust

@@ -20,9 +20,9 @@ python launch.py --no-venv --no-open --port 8766
 
 Open <http://127.0.0.1:8766>. For viewer changes, use the bundled examples and a fresh browser profile.
 
-1. Verify the builder and both editor choices. Check the empty workspace with `--empty`.
+1. Verify the builder and both editor choices. Drag, zoom and spin the 3D preview. Confirm that Reset view restores the initial orientation and framing and stops the preview spin independently of Docking. Check the empty workspace with `--empty`.
 2. Switch between tabs and poses quickly. Expand and restore each viewport, hide and show the sidebar and resize the browser. Check narrow and desktop layouts for clipped controls or blank canvases.
-3. Open Setup and Projects, export a result, import it and change inputs. Verify that the active files and scores belong to the current result.
+3. Open both 1IEP and 1S63 under Projects, export a result, import it and change inputs. Verify that the active files and scores belong to the current result. Keep bundled examples read-only. After sending a structure to Docking, check that wrapped status text stays above the Setup card at short window heights.
 4. Generate a standalone report with the following command. Stop the server and open `out/demo.html` locally. Keep the companion JavaScript files beside the HTML. Check for console errors and verify that expanding and restoring each view works.
 
 ```sh

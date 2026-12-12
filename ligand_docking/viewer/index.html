@@ -51,7 +51,7 @@
   .mini:hover,.expand:hover { background:var(--accent-soft); border-color:var(--accent); }
   .viewport { flex:1; min-height:0; position:relative; overflow:hidden; }
   .side { min-width:0; overflow:auto; display:flex; flex-direction:column; gap:12px; }
-  .side .card { flex:none; }
+  .side > * { flex:none; min-width:0; }
   .expand { display:flex; padding:4px; }
   .views.focused { grid-template-columns:1fr; grid-template-rows:1fr; }
   .views.focused .view:not(.selected) { display:none; }
@@ -67,7 +67,8 @@
     background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
   }
   button.run:disabled { opacity: .55; cursor: progress; }
-  .run-status { font-size: 11px; color: var(--ink-2); margin-top: 6px; min-height: 15px; }
+  .run-status { flex:none; font-size:12px; color:var(--ink-2); line-height:1.5; overflow-wrap:anywhere; }
+  #run-status { padding:0 4px; }
   .run-status.bad { color: #b3261e; }
   .run-help { font-size: 11px; color: var(--ink-2); margin: 8px 0 0; line-height: 1.45; }
   .run-files .lbl { display: block; font-size: 11px; color: var(--ink-2); margin-bottom: 4px; }
@@ -113,8 +114,7 @@
   .run-files input[type=file],#struct-file { max-width:100%; width:100%; }
   ::file-selector-button { border:1px solid var(--line); border-radius:5px; background:#f5fafb;
     color:var(--accent); font-weight:600; padding:5px 8px; margin-right:8px; cursor:pointer; }
-  .run-files .lbl,.run-grid .lbl,.run-status,.run-help { font-size:12px; }
-  .run-status { overflow-wrap:anywhere; }
+  .run-files .lbl,.run-grid .lbl,.run-help { font-size:12px; }
   .run-status:empty { display:none; }
   .run-help summary { cursor:pointer; color:var(--accent); }
   .run-grid { grid-template-columns:48px repeat(3,minmax(0,1fr)); }
@@ -168,6 +168,12 @@
   .editor .build-actions,.build-right .view .build-actions { border-top:1px solid var(--line);
     padding:10px 12px; margin:0; min-height:54px; }
   #build-to-dock { margin-left:auto; }
+  .preview-tools { display:flex; align-items:center; gap:10px; font-size:12px; font-weight:500; }
+  .preview-tools label { display:flex; align-items:center; gap:4px; cursor:pointer; }
+  .preview-tools input { margin:0; }
+  .preview-tools button:disabled { opacity:.55; cursor:default; }
+  .build-right .view h2 { flex-wrap:wrap; }
+  .build-right .view h2 .meta { text-align:left; }
   #build-status { margin:0; padding:0 12px 7px; }
   #v-build.empty::after { content:"Build or import a structure to preview it here.";
     position:absolute; inset:0; display:grid; place-content:center; padding:20px;
@@ -200,6 +206,8 @@
   .side h3 .mini { float:right; margin-top:-4px; }
   .table-scroll th,.table-scroll td { padding:5px 6px; }
   .project-list { max-height:none; }
+  .project-item { background:white; text-align:left; align-items:center; }
+  .project-list h4 { font-size:12px; font-weight:600; color:var(--ink-2); margin:6px 0 2px; }
   button.run:hover { background:#00555d; }
   @media (max-width:1150px) {
     :root { --gap:10px; }
@@ -319,7 +327,7 @@
     </div>
     <div class="run-status" role="status" id="run-status"></div>
     <div class="card" id="projects-card" style="display:none">
-      <h3>Saved projects</h3>
+      <h3>Projects</h3>
       <div class="project-list" id="project-list"></div>
       <div class="build-actions" style="margin-top:8px">
         <button class="mini" id="import-results">Import results</button>
@@ -416,7 +424,12 @@
     </div>
     <div class="build-right">
       <div class="view">
-        <h2>3D structure <span class="meta" id="build-sub"></span></h2>
+        <h2>3D structure <span class="meta" id="build-sub"></span>
+          <span class="preview-tools">
+            <label><input type="checkbox" id="build-spin" disabled> Spin</label>
+            <button class="mini" id="build-reset" disabled title="Stop spinning, restore orientation and fit the structure">Reset view</button>
+          </span>
+        </h2>
         <div class="viewport empty" id="v-build"></div>
         <div class="build-actions">
           <button class="mini" id="build-sdf">Save SDF</button>
@@ -806,7 +819,6 @@ document.getElementById("crystal").addEventListener("change", (event) => {
 
 document.getElementById("spin").addEventListener("change", (event) => {
   Object.values(stages).forEach((stage) => stage.setSpin(event.target.checked));
-  if (buildStage) buildStage.setSpin(event.target.checked);
 });
 
 document.getElementById("toggle-panels").addEventListener("click", (event) => {
@@ -946,10 +958,19 @@ async function refreshProjects() {
     const data = await response.json();
     const list = document.getElementById("project-list");
     list.innerHTML = "";
+    let section;
     for (const project of (data.projects || [])) {
-      const item = document.createElement("div");
+      const heading = project.example ? "Examples" : "Saved runs";
+      if (heading !== section) {
+        section = heading;
+        const title = document.createElement("h4");
+        title.textContent = heading;
+        list.appendChild(title);
+      }
+      const item = document.createElement("button");
       item.className = "project-item";
       item.dataset.id = project.id;
+      item.classList.toggle("active", state.projectId === project.id);
       const affinity = project.poses?.[0]?.affinity;
       const best = Number.isFinite(affinity) ? affinity.toFixed(2) + " kcal/mol" : "-";
       const engine = project.engine_label
@@ -957,7 +978,8 @@ async function refreshProjects() {
         : "AutoDock Vina";
       const label = document.createElement("span");
       const details = document.createElement("small");
-      details.textContent = engine + " · " + project.created;
+      details.textContent = engine + " · " + (project.example
+        ? project.poses.length + " poses" : project.created);
       label.append(String(project.name), document.createElement("br"), details);
       const score = document.createElement("span");
       score.className = "score";
@@ -1865,9 +1887,41 @@ document.querySelectorAll("input[name=editor2d]").forEach((input) => {
   });
 });
 
+const buildSpin = document.getElementById("build-spin");
+const buildReset = document.getElementById("build-reset");
+let buildRevision = 0;
+let buildOrientation = null;
+let buildComponent = null;
+
+function updateBuildSpin() {
+  if (buildStage) buildStage.setSpin(Boolean(buildComponent && buildSpin.checked && !tabPanels.build.hidden));
+}
+
+function resetBuildView() {
+  if (!buildComponent) return;
+  buildSpin.checked = false;
+  updateBuildSpin();
+  buildStage.handleResize();
+  buildStage.viewerControls.orient(buildOrientation);
+  buildComponent.autoView(0);
+}
+
+function clearBuildView() {
+  ++buildRevision;
+  buildComponent = null;
+  buildSpin.disabled = buildReset.disabled = true;
+  updateBuildSpin();
+  if (buildStage) buildStage.removeAllComponents();
+}
+
+buildSpin.addEventListener("change", updateBuildSpin);
+buildReset.addEventListener("click", resetBuildView);
+new MutationObserver(updateBuildSpin).observe(tabPanels.build, { attributes:true, attributeFilter:["hidden"] });
+
 function ensureBuildStage() {
   if (!buildStage) {
     buildStage = new NGL.Stage("v-build", { backgroundColor: "white", tooltip: true });
+    buildOrientation = buildStage.viewerControls.getOrientation().clone();
   }
   buildStage.handleResize();
   return buildStage;
@@ -1879,18 +1933,25 @@ function showBuiltStructure(result, options) {
   document.getElementById("v-build").classList.remove("empty");
   document.getElementById("build-sub").textContent = result.smiles;
   if (intoEditor && result.molblock_2d) loadIntoEditor(result.molblock_2d);
-  ensureBuildStage().removeAllComponents();
+  clearBuildView();
+  const revision = buildRevision;
   const stage = ensureBuildStage();
   const atomCount = (result.properties && result.properties.atoms) || 0;
   const bulky = atomCount > 80;
   stage.loadFile(new Blob([result.pdb], { type: "text/plain" }), { ext: "pdb" }).then((component) => {
+    if (revision !== buildRevision) { stage.removeComponent(component); return; }
     component.addRepresentation("ball+stick", {
       colorScheme: "element",
       radiusScale: bulky ? 0.85 : 1.5,
       aspectRatio: bulky ? 1.6 : 2.2,
     });
+    buildComponent = component;
+    stage.viewerControls.orient(buildOrientation);
     component.autoView(0);
-    setTimeout(() => component.autoView(400), 300);
+    buildSpin.disabled = buildReset.disabled = false;
+    updateBuildSpin();
+  }).catch(() => {
+    if (revision === buildRevision) buildStatus("Could not display the 3D structure.", true);
   });
 
   const props = result.properties || {};
@@ -1993,7 +2054,8 @@ document.getElementById("jsme-clear").addEventListener("click", async () => {
   // the 3D structure was built from that drawing, so it goes too
   buildState.current = null;
   document.getElementById("v-build").classList.add("empty");
-  if (buildStage) buildStage.removeAllComponents();
+  clearBuildView();
+  buildSpin.checked = false;
   document.getElementById("build-sub").textContent = "";
   document.getElementById("props").innerHTML =
     "<span class='hint' style='grid-column:1/-1;margin:0'>Nothing built yet.</span>";
