@@ -9,53 +9,54 @@
 <script src="parser.js"></script>
 <style>
   :root {
-    --ink: #16202b; --ink-2: #5a6976; --line: #d9e0e6; --card: #fff;
-    --bg: #f1f4f7; --accent: #0d6b8a; --accent-soft: #e4f1f6; --good: #1a7f4b;
-    --editor-h: clamp(500px, 76vh, 880px);
+    --ink:#183149; --ink-2:#51657a; --line:#d7e1e8; --card:#fff;
+    --bg:#eff4f7; --accent:#006d72; --accent-soft:#def4f2; --good:#08724f;
+    --gap:14px;
   }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; }
   body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-    display: flex; flex-direction: column; min-height: 0;
+    margin:0; background:var(--bg); color:var(--ink);
+    font:14px/1.45 "Segoe UI",system-ui,sans-serif;
+    display:flex; flex-direction:column; min-height:0;
   }
-  .sub { color: var(--ink-2); font-size: 12px; }
-  .hdr-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
-  .hdr-actions button { min-width: 0; }
-  .badge {
-    background: var(--accent-soft); color: var(--accent); border-radius: 999px;
-    padding: 3px 11px; font-size: 12px; font-weight: 600;
+  button,input,textarea { font:inherit; color:inherit; accent-color:var(--accent); }
+  button { cursor:pointer; }
+  :focus-visible { outline:3px solid #20a7ba; outline-offset:2px; }
+  .sub,.meta { color:var(--ink-2); font-size:12px; }
+  .hdr-actions,.controls,.dock-bar,.brand,.tabs,.card-head,.switch,.switch label,.ctl {
+    display:flex; align-items:center; gap:8px;
   }
-  .badge.good { background: #e6f4ec; color: var(--good); }
-
-  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; min-height: 0; }
-  main.wide { grid-template-columns: minmax(0, 1fr); }
-  .views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 12px; min-height: 0; }
-  .view {
-    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-    display: flex; flex-direction: column; overflow: hidden; min-height: 0;
-  }
-  .view h2 {
-    margin: 0; padding: 8px 12px; font-size: 11px; letter-spacing: .08em;
-    text-transform: uppercase; color: var(--ink-2); border-bottom: 1px solid var(--line);
-    display: flex; align-items: center; gap: 10px; font-weight: 600;
-  }
-  .view h2 .meta { flex: 1; text-align: right; font-weight: 400; text-transform: none;
-    letter-spacing: 0; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap; }
-  .mini {
-    font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 600;
-    color: var(--accent); border: 1px solid var(--line); border-radius: 6px;
-    padding: 3px 9px; cursor: pointer; white-space: nowrap; background: #fff;
-  }
-  .mini:hover { background: var(--accent-soft); border-color: var(--accent); }
-  .viewport { flex: 1; min-height: 240px; position: relative; }
-
-  .side {
-    border-left: 1px solid var(--line); background: var(--card);
-    overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px;
-  }
+  .hdr-actions { margin-left:auto; }
+  .badge { background:var(--accent-soft); color:var(--accent); border-radius:6px;
+    padding:4px 10px; font-size:12px; font-weight:600; }
+  .badge.good { background:#e3f6ed; color:var(--good); }
+  main { flex:1; display:grid; grid-template-columns:minmax(0,1fr) clamp(340px,25vw,396px);
+    min-height:0; gap:var(--gap); padding:var(--gap); }
+  main.wide { grid-template-columns:minmax(0,1fr); }
+  .workspace { min-width:0; display:flex; flex-direction:column; gap:10px; min-height:0; }
+  .views { display:grid; flex:1; min-height:0; gap:var(--gap);
+    grid-template-columns:minmax(0,36fr) minmax(0,64fr); grid-template-rows:repeat(2,minmax(0,1fr)); }
+  .complex { grid-area:1 / 2 / 3 / 3; }
+  .view,.card { background:var(--card); border:1px solid var(--line); border-radius:12px;
+    box-shadow:0 2px 4px #13354e05; min-width:0; }
+  .view { display:flex; flex-direction:column; overflow:hidden; min-height:0; }
+  .view h2,.card-head { margin:0; padding:10px 14px; font-size:14px; font-weight:600;
+    border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; min-height:44px; }
+  .view h2 .meta { flex:1; text-align:right; font-weight:400; min-width:0;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mini,.expand { font-size:12px; font-weight:600; color:var(--accent);
+    border:1px solid var(--line); border-radius:7px; padding:5px 10px;
+    white-space:nowrap; background:#fff; }
+  .mini:hover,.expand:hover { background:var(--accent-soft); border-color:var(--accent); }
+  .viewport { flex:1; min-height:0; position:relative; overflow:hidden; }
+  .side { min-width:0; overflow:auto; display:flex; flex-direction:column; gap:12px; }
+  .side .card { flex:none; }
+  .expand { display:flex; padding:4px; }
+  .views.focused { grid-template-columns:1fr; grid-template-rows:1fr; }
+  .views.focused .view:not(.selected) { display:none; }
+  .views.focused .selected { grid-area:1 / 1; }
+  .selected .expand { background:var(--accent-soft); border-color:var(--accent); }
   .run-grid { display: grid; grid-template-columns: 62px 1fr 1fr 1fr; gap: 6px 8px; align-items: center; }
   .run-grid .lbl { font-size: 11px; color: var(--ink-2); }
   .run-grid input { width: 100%; padding: 4px 6px; border: 1px solid var(--line);
@@ -89,15 +90,11 @@
   .project-item:hover { background: var(--accent-soft); }
   .project-item.active { border-color: var(--accent); background: var(--accent-soft); }
   .project-item .score { color: var(--accent); font-weight: 600; white-space: nowrap; }
-  .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-    padding: 10px 14px;
-  }
-  .card h3 {
-    margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
-    color: var(--ink-2); font-weight: 600;
-  }
-  .table-scroll { max-height: 150px; overflow: auto; }
+  .card { padding:14px; }
+  .card h3 { font-size:14px; font-weight:600; margin:0 0 9px; }
+  .table-scroll { max-height:clamp(140px,23vh,310px); overflow:auto; }
+  thead { position:sticky; top:0; background:#f3f7f9; }
+  table { font-variant-numeric:tabular-nums; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { padding: 4px 8px; text-align: right; }
   th { font-size: 11px; color: var(--ink-2); font-weight: 600; border-bottom: 1px solid var(--line); }
@@ -107,12 +104,21 @@
   tbody tr.active { background: var(--accent-soft); font-weight: 600; }
   tbody tr.active td:first-child { color: var(--accent); }
 
-  .file-row { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
-  .file-row .label { font-size: 12px; color: var(--ink-2); }
-  .file-row .picked { font-size: 12px; color: var(--accent); word-break: break-all; }
-  .file-row input[type=file] { font-size: 12px; }
-  .controls { display: flex; flex-direction: column; gap: 7px; margin-top: 4px; }
-  label.ctl { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .controls { flex-wrap:wrap; gap:8px 20px; font-size:13px; margin:0 4px; }
+  .controls label { cursor:pointer; }
+  .controls input { margin:0; }
+  .controls .sub { margin-left:auto; }
+  .project-item span,.picked { min-width:0; overflow-wrap:anywhere; }
+  .run-files .picked { display:block; color:var(--accent); }
+  .run-files input[type=file],#struct-file { max-width:100%; width:100%; }
+  ::file-selector-button { border:1px solid var(--line); border-radius:5px; background:#f5fafb;
+    color:var(--accent); font-weight:600; padding:5px 8px; margin-right:8px; cursor:pointer; }
+  .run-files .lbl,.run-grid .lbl,.run-status,.run-help { font-size:12px; }
+  .run-status { overflow-wrap:anywhere; }
+  .run-status:empty { display:none; }
+  .run-help summary { cursor:pointer; color:var(--accent); }
+  .run-grid { grid-template-columns:48px repeat(3,minmax(0,1fr)); }
+  .run-files input[type=text],.run-grid input { padding:6px 8px; font-size:13px; }
   .hint { font-size: 12px; color: var(--ink-2); margin: 8px 0 0; }
   .drop-hint {
     display: block; margin-top: 3px; font-size: 11px; color: var(--ink-2); opacity: .85;
@@ -121,23 +127,12 @@
     outline: 2px dashed var(--accent); outline-offset: -4px; background: var(--accent-soft);
   }
 
-  /* the docking result line sits at the top of the Docking tab */
-  .dock-bar {
-    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
-    padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line);
-  }
-  .dock-bar b { font-size: 15px; font-weight: 600; }
-
-  /* heading and editor switch on one line */
-  .card-head {
-    display: flex; align-items: center; gap: 14px; margin: 0 0 9px;
-  }
-  .card-head h3 { margin: 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
-    color: var(--ink-2); font-weight: 600; }
-  .card-head .switch { margin-left: auto; display: flex; align-items: center; gap: 12px;
-    font-size: 12px; color: var(--ink-2); text-transform: none; letter-spacing: 0; }
-  .card-head .switch label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
-
+  .dock-bar { flex-wrap:wrap; gap:7px 12px; padding:10px 18px; background:#fff;
+    border-bottom:1px solid var(--line); }
+  .dock-bar b { font-size:15px; font-weight:600; max-width:100%; overflow-wrap:anywhere; }
+  .card-head h3 { margin:0; }
+  .switch { margin-left:auto; font-size:12px; gap:12px; }
+  .switch label { cursor:pointer; gap:3px; }
   dialog {
     border: 1px solid var(--line); border-radius: 12px; padding: 0; max-width: 560px;
     width: calc(100% - 40px); color: var(--ink); box-shadow: 0 18px 50px rgba(22, 32, 43, .22);
@@ -152,46 +147,40 @@
   dialog .dlg-body ul { margin: 0; padding-left: 18px; }
   dialog .dlg-body li { margin-bottom: 5px; }
   dialog .dlg-body p { margin: 10px 0 0; color: var(--ink-2); }
-  @media (max-width: 980px) {
-    .views { grid-template-columns: 1fr; }
-  }
-
-  /* ---------------- top bar: tabs left, actions right ---------------- */
-  .tabs {
-    display: flex; align-items: center; gap: 6px; padding: 9px 20px 0; background: var(--card);
-    border-bottom: 1px solid var(--line);
-  }
-  .tab {
-    border: 1px solid var(--line); border-bottom: 0; background: #f7fafc;
-    color: var(--ink-2); padding: 7px 16px; border-radius: 8px 8px 0 0;
-    font-size: 13px; cursor: pointer;
-  }
-  .tab:hover { color: var(--ink); }
-  .tab.active { background: #fff; color: var(--accent); font-weight: 600; border-color: var(--accent); }
-  #panel-dock, #panel-build { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  [hidden] { display: none !important; }
-
-  /* ---------------- structure builder ---------------- */
-  .build {
-    flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 12px; padding: 12px; min-height: 0;
-  }
-  .build-left { display: flex; flex-direction: column; gap: 12px; overflow: auto;
-    overscroll-behavior: contain; min-height: 0; }
-  .build-right { display: flex; flex-direction: column; gap: 12px; overflow: auto;
-    overscroll-behavior: contain; min-height: 0; }
-  .build-right .view { flex: 0 0 auto; min-height: clamp(380px, 58vh, 700px); }
-  .jsme-box {
-    width: 100%; height: var(--editor-h); border: 1px solid var(--line); border-radius: 8px;
-    background: #fff; overflow: hidden;
-  }
-  iframe.jsme-box { display: block; }
-  .props { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; font-size: 12px; }
-  .props div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed #eef2f5; padding: 2px 0; }
-  .props span:first-child { color: var(--ink-2); }
-  .build-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .build-actions button.run { width: auto; margin-top: 0; padding: 6px 12px; }
-  .build-left .lbl { display: block; font-size: 11px; color: var(--ink-2); margin-bottom: 4px; }
+  .tabs { gap:4px; padding:0 18px; background:white; border-bottom:1px solid var(--line); }
+  .brand { margin-right:18px; font-size:19px; font-weight:700; letter-spacing:-.5px; }
+  .tab { border:0; border-bottom:3px solid transparent; background:transparent; font-size:14px;
+    font-weight:600; color:var(--ink-2); padding:16px 14px 13px; }
+  .tab:hover,.tab.active { color:var(--accent); }
+  .tab.active { border-color:var(--accent); }
+  #quit-btn { color:var(--ink-2); }
+  #panel-dock,#panel-build { flex:1; min-height:0; display:flex; flex-direction:column; }
+  [hidden] { display:none !important; }
+  .build { flex:1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-rows:minmax(370px,1fr) clamp(242px,29vh,340px);
+    gap:var(--gap); padding:var(--gap); min-height:0; overflow:auto; }
+  .build-left,.build-right { display:contents; }
+  .editor,.build-right .view { grid-row:1; }
+  .editor { display:flex; flex-direction:column; padding:0; min-height:0; }
+  .jsme-box { display:block; width:100%; min-height:0; height:0; flex:1; border:0; overflow:hidden; }
+  .build-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .build-actions button.run { width:auto; margin:0; padding:6px 12px; }
+  .editor .build-actions,.build-right .view .build-actions { border-top:1px solid var(--line);
+    padding:10px 12px; margin:0; min-height:54px; }
+  #build-to-dock { margin-left:auto; }
+  #build-status { margin:0; padding:0 12px 7px; }
+  #v-build.empty::after { content:"Build or import a structure to preview it here.";
+    position:absolute; inset:0; display:grid; place-content:center; padding:20px;
+    text-align:center; color:var(--ink-2); pointer-events:none; font-size:13px; }
+  #import-card,.property-card { min-height:0; overflow:auto; }
+  .property-card { display:flex; flex-direction:column; }
+  .props { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px;
+    overflow:auto; font-size:12px; font-variant-numeric:tabular-nums; }
+  .props div { display:flex; justify-content:space-between; gap:10px; border-top:1px solid #e7edf2; padding:5px 0; }
+  .props span:first-child { color:var(--ink-2); }
+  .props span:last-child { text-align:right; overflow-wrap:anywhere; font-weight:600; }
+  .props .long { grid-column:1/-1; }
+  .build-left .lbl { display:block; font-size:12px; color:var(--ink-2); }
   .build-left .lbl input[type=text], .build-left .lbl textarea {
     display: block; width: 100%; padding: 5px 8px; border: 1px solid var(--line);
     border-radius: 6px; font-size: 12px; margin-top: 2px; font-family: inherit;
@@ -200,16 +189,73 @@
   .engine-row label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
   .engine-row .ver { color: var(--ink-2); font-weight: 400; }
   .engine-row .off { color: #b3261e; }
-  @media (max-width: 960px) {
-    .build { grid-template-columns: 1fr; overflow: auto; }
-    .build-left { overflow: visible; }
-    .build-right .view { min-height: 340px; }
-    :root { --editor-h: 420px; }
+  .build-left textarea { resize:vertical; }
+  .engine-row { gap:6px 12px; }
+  .engine-row input { margin:0; }
+  .engine-row label { gap:4px; }
+  .panel-choice { display:flex; gap:4px; padding:3px; background:#e1e9ee; border-radius:9px; }
+  .panel-choice button { flex:1; font-size:13px; padding:6px; color:var(--ink-2); font-weight:600;
+    border:0; border-radius:7px; background:transparent; }
+  .panel-choice [aria-pressed=true] { background:#fff; color:var(--accent); box-shadow:0 1px 3px #19324516; }
+  .side h3 .mini { float:right; margin-top:-4px; }
+  .table-scroll th,.table-scroll td { padding:5px 6px; }
+  .project-list { max-height:none; }
+  button.run:hover { background:#00555d; }
+  @media (max-width:1150px) {
+    :root { --gap:10px; }
+    .views { grid-template-columns:minmax(0,40fr) minmax(0,60fr); }
+    .props { grid-template-columns:minmax(0,1fr); }
+    .controls .sub { display:none; }
+    .build-actions { gap:5px; }
+    .build-actions .mini { padding:5px 7px; }
+  }
+  @media (max-width:980px), (max-height:580px) {
+    #panel-dock { overflow:auto; display:block; }
+    main { display:flex; flex-direction:column; }
+    .views { flex:none; height:clamp(470px,66vh,750px); }
+    .side { overflow:visible; }
+    .side .card { min-width:0; }
+    .tabs { padding:0 10px; }
+    .brand { margin-right:5px; }
+  }
+  @media (max-width:840px) {
+    .build { display:flex; flex-direction:column; }
+    .build .card,.build-right .view { flex:none; }
+    .editor,.build-right .view { height:clamp(410px,68vh,620px); }
+    .build-right .view { order:2; }
+    .property-card { order:3; }
+    .props { overflow:visible; }
+  }
+  @media (max-width:690px) {
+    .tabs { flex-wrap:wrap; padding:7px 10px 0; row-gap:2px; }
+    .tabs::after { content:""; order:1; flex:0 0 100%; }
+    .brand { font-size:17px; }
+    .hdr-actions { gap:4px; }
+    .hdr-actions .mini { font-size:11px; padding:5px 7px; }
+    .tab { order:2; flex:1; padding:6px; white-space:nowrap; }
+    .dock-bar { padding:8px 12px; }
+    .views { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:1.7fr 1fr;
+      height:clamp(470px,71vh,700px); }
+    .complex { grid-area:1 / 1 / 2 / 3; }
+    .view h2 { font-size:13px; padding:6px 9px; gap:4px; }
+    .views:not(.focused) .view:not(.complex) h2 .meta { visibility:hidden; }
+    .controls { gap:6px 12px; font-size:12px; }
+    .card-head { flex-wrap:wrap; gap:6px; }
+    .build-actions { flex-wrap:wrap; }
+    #build-to-dock { margin-left:0; }
+    .run-grid { gap:6px; }
+    .props { grid-template-columns:minmax(0,1fr); }
   }
 </style>
 </head>
 <body>
-<nav class="tabs">
+<nav class="tabs" aria-label="Workspace">
+  <span class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+    <rect width="28" height="28" rx="8" fill="#006d72"/>
+    <path d="M7 17 13 8 21 14 16 21Z" fill="none" stroke="white" stroke-width="1.5"/>
+    <g fill="white"><circle cx="7" cy="17" r="2.6"/><circle cx="13" cy="8" r="2.6"/>
+    <circle cx="21" cy="14" r="2.6"/><circle cx="16" cy="21" r="2.3"/></g>
+  </svg>plzLIG</span>
   <button class="tab active" data-panel="build">Structure builder</button>
   <button class="tab" data-panel="dock">Docking</button>
   <span class="hdr-actions">
@@ -227,6 +273,7 @@
   <span class="badge" id="rmsd-badge" title="Reference RMSD matches atoms by file order after alignment."></span>
 </div>
 <main>
+  <div class="workspace">
   <div class="views">
     <div class="view">
       <h2>Ligand
@@ -240,15 +287,22 @@
       </h2>
       <div class="viewport" id="v-protein"></div>
     </div>
-    <div class="view">
+    <div class="view complex">
       <h2>Complex <span class="meta" id="complex-sub">docked pose</span></h2>
       <div class="viewport" id="v-complex"></div>
     </div>
   </div>
 
+      <div class="controls">
+        <label class="ctl"><input type="checkbox" id="surface"> Receptor surface</label>
+        <label class="ctl"><input type="checkbox" id="crystal"> Crystal pose</label>
+        <label class="ctl"><input type="checkbox" id="spin"> Spin</label>
+        <span class="sub">Drag to rotate · Scroll to zoom</span>
+      </div>
+  </div>
   <aside class="side" id="bottom">
     <div class="card">
-      <h3>Docking modes</h3>
+      <h3>Docking modes <button class="mini" id="export-btn">Export results</button></h3>
       <div class="table-scroll">
         <table>
           <thead>
@@ -257,22 +311,21 @@
           <tbody id="scores"></tbody>
         </table>
       </div>
-      <p class="hint">Click a row: the ligand and complex views switch to that pose.
-      A docking output file fills this table; a plain ligand file shows a single pose.</p>
-      <div class="build-actions" style="margin-top:8px">
-        <button class="mini" id="export-btn">Export results</button>
-      </div>
+      <p class="hint">Select a row to view a pose.</p>
     </div>
-
+    <div class="panel-choice" id="panel-choice" hidden>
+      <button data-card="run" aria-pressed="true">Setup</button>
+      <button data-card="projects" aria-pressed="false">Projects <span id="project-count"></span></button>
+    </div>
+    <div class="run-status" role="status" id="run-status"></div>
     <div class="card" id="projects-card" style="display:none">
-      <h3>Projects <span id="project-count" style="font-weight:400;text-transform:none;letter-spacing:0"></span></h3>
+      <h3>Saved projects</h3>
       <div class="project-list" id="project-list"></div>
       <div class="build-actions" style="margin-top:8px">
         <button class="mini" id="import-results">Import results</button>
         <input type="file" id="import-results-file" accept=".zip" hidden>
       </div>
-      <p class="hint">Every run is saved as a project folder; click one to reopen it and re-run it.
-      Drop an exported results zip anywhere on this page to open it exactly as it was saved.</p>
+      <p class="hint">Open a saved run or drop a results ZIP here.</p>
     </div>
 
     <div class="card" id="run-card" style="display:none">
@@ -312,7 +365,7 @@
         <button class="mini" id="centre-box" title="put the box in the middle of the receptor view">Centre box</button>
         <button class="mini" id="box-from-pose" title="put the search box around the ligand on screen: copies its centre and its size">Box around the ligand</button>
       </div>
-      <p class="run-help">
+      <details class="run-help"><summary>Box and search settings</summary>
         <b>centre</b> = where the box sits (Å). <b>size</b> = how big the box is (Å);
         bigger means a wider search and a longer run. <b>effort</b> = exhaustiveness:
         how many independent searches run, 8 for a quick look, 32–64 for a result
@@ -321,19 +374,8 @@
         <b>Centre box</b> moves the receptor view until the box sits in the middle;
         <b>box around the ligand</b> copies the centre and size of the pose in the viewer,
         so the box wraps that ligand.
-      </p>
+      </details>
       <button class="run" id="run-btn">Run docking</button>
-      <div class="run-status" id="run-status"></div>
-    </div>
-
-    <div class="card">
-      <h3>Display</h3>
-      <div class="controls">
-        <label class="ctl"><input type="checkbox" id="surface"> Receptor surface</label>
-        <label class="ctl"><input type="checkbox" id="crystal"> Crystal pose (grey)</label>
-        <label class="ctl"><input type="checkbox" id="spin"> Spin all views</label>
-      </div>
-      <p class="hint">Drag to rotate, scroll to zoom, right-drag to translate.</p>
     </div>
   </aside>
 </main>
@@ -342,7 +384,7 @@
 <div id="panel-build">
   <div class="build">
     <div class="build-left">
-      <div class="card">
+      <div class="card editor">
         <div class="card-head">
           <h3>2D structure editor</h3>
           <span class="switch" id="editor-row">
@@ -357,24 +399,17 @@
           <button class="mini" id="jsme-clear">Clear the drawing</button>
           <button class="mini" id="jsme-restore" hidden>Restore the drawing</button>
         </div>
-        <p class="hint">Draw with the editor's own menus, or load a structure from the import box below.
-        <b>Build 3D</b> sends the drawing to RDKit; the drawing is kept, so it is
-        still here when you come back.</p>
       </div>
       <div class="card" id="import-card">
         <h3>Import</h3>
         <label class="lbl">SMILES, InChI, molblock or SDF text
-          <textarea id="structure-text" rows="3" placeholder="CC(=O)Oc1ccccc1C(=O)O">CC(=O)Oc1ccccc1C(=O)O</textarea>
+          <textarea id="structure-text" rows="2" placeholder="CC(=O)Oc1ccccc1C(=O)O">CC(=O)Oc1ccccc1C(=O)O</textarea>
         </label>
         <div class="build-actions">
           <button class="mini" id="text-build">Load this structure</button>
           <button class="mini" id="text-example">Example</button>
         </div>
-        <p class="hint" style="margin-top:8px">The box starts with aspirin
-        (<code>CC(=O)Oc1ccccc1C(=O)O</code>) as an example &mdash; replace it with your own
-        SMILES, InChI, molblock or SDF text.</p>
-        <label class="lbl" style="margin-top:10px">or a file &mdash; drag one here, or pick it:
-          <span class="drop-hint">.sdf .sd .mol .mdl .mol2 .pdb .ent .smi .smiles .inchi .txt</span>
+        <label class="lbl" style="margin-top:10px">Choose or drop a structure file
           <input type="file" id="struct-file" accept=".sdf,.sd,.mol,.mdl,.mol2,.pdb,.ent,.smi,.smiles,.inchi,.txt">
         </label>
       </div>
@@ -382,18 +417,18 @@
     <div class="build-right">
       <div class="view">
         <h2>3D structure <span class="meta" id="build-sub"></span></h2>
-        <div class="viewport" id="v-build"></div>
-      </div>
-      <div class="card">
-        <h3>Properties</h3>
-        <div class="props" id="props"><span class="hint" style="grid-column:span 2;margin:0">Nothing built yet.</span></div>
+        <div class="viewport empty" id="v-build"></div>
         <div class="build-actions">
-          <button class="mini" id="build-sdf">Download SDF</button>
-          <button class="mini" id="build-pdb">Download PDB</button>
+          <button class="mini" id="build-sdf">Save SDF</button>
+          <button class="mini" id="build-pdb">Save PDB</button>
           <button class="mini" id="build-smiles-btn">Copy SMILES</button>
-          <button class="mini" id="build-to-dock">Send to docking</button>
+          <button class="run" id="build-to-dock">Send to docking</button>
         </div>
-        <div class="run-status" id="build-status"></div>
+        <div class="run-status" role="status" id="build-status"></div>
+      </div>
+      <div class="card property-card">
+        <h3>Properties</h3>
+        <div class="props" id="props"><span class="hint" style="grid-column:1/-1;margin:0">Nothing built yet.</span></div>
       </div>
     </div>
   </div>
@@ -791,6 +826,36 @@ window.addEventListener("resize", () => {
   if (buildStage) buildStage.handleResize();
 });
 
+const views = document.querySelector(".views");
+function focusView(selected) {
+  views.classList.toggle("focused", !!selected);
+  for (const view of views.children) {
+    const active = view === selected;
+    view.classList.toggle("selected", active);
+    const button = view.querySelector(".expand");
+    const name = view.querySelector("h2").firstChild.textContent.trim();
+    button.title = active ? "Restore all views" : "Expand " + name;
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-pressed", String(active));
+  }
+  requestAnimationFrame(() => {
+    for (const stage of Object.values(stages)) stage.handleResize();
+  });
+}
+for (const view of views.children) {
+  const button = document.createElement("button");
+  button.className = "expand";
+  button.innerHTML = '<svg width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/></svg>';
+  button.addEventListener("click", () => focusView(view.classList.contains("selected") ? null : view));
+  view.querySelector("h2").appendChild(button);
+}
+focusView(null);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && views.classList.contains("focused") && !document.querySelector("dialog[open]")) {
+    focusView(null);
+  }
+});
+
 /* keep the WebGL canvases in step with their grid cells */
 if (window.ResizeObserver) {
   const observer = new ResizeObserver(() => {
@@ -842,8 +907,19 @@ function prefillBox(force) {
 /* ---------------- run docking (only when served by `ligand-docking serve`) ---------------- */
 
 if (DATA.serverMode) {
-  document.getElementById("run-card").style.display = "";
-  document.getElementById("projects-card").style.display = "";
+  document.getElementById("panel-choice").hidden = false;
+  document.querySelectorAll("[data-card]").forEach(button => {
+    button.addEventListener("click", () => selectCard(button.dataset.card));
+  });
+  selectCard("run");
+}
+
+function selectCard(name) {
+  document.querySelectorAll("[data-card]").forEach(button => {
+    const selected = button.dataset.card === name;
+    button.setAttribute("aria-pressed", String(selected));
+    document.getElementById(button.dataset.card + "-card").style.display = selected ? "" : "none";
+  });
 }
 
 function defaultProjectName() {
@@ -982,6 +1058,7 @@ async function loadProject(projectId) {
   if (revision !== projectRevision) return;
   const ligandOk = await attachProjectFile("run-ligand", "ligand-file-name", data.project.id, "ligand.pdbqt", revision);
   if (revision !== projectRevision) return;
+  selectCard("run");
   const opened = "Opened project " + data.project.name + " (" + state.engineLabel + ").";
   runStatus(opened + (receptorOk && ligandOk ? " Input files loaded." : " Some input files are missing."));
 }
@@ -1340,6 +1417,7 @@ async function applyImportedResult(data, file) {
   if (files["ligand.pdbqt"]) {
     attachBase64File("run-ligand", "ligand-file-name", "ligand.pdbqt", files["ligand.pdbqt"]);
   }
+  selectCard("run");
   runStatus("Imported " + (project.name || "the result") + ": " + state.poses.length +
     " poses, best " + (state.poses[0].affinity === null || state.poses[0].affinity === undefined
       ? "-" : state.poses[0].affinity.toFixed(2) + " kcal/mol") +
@@ -1518,8 +1596,8 @@ setTimeout(() => {
     loadEngines();
     refreshProjects();
   }
-  document.getElementById("spin").checked = true;
-  Object.values(stages).forEach((stage) => stage.setSpin(true));
+  document.getElementById("spin").checked = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  Object.values(stages).forEach((stage) => stage.setSpin(document.getElementById("spin").checked));
 }, 60);
 
 /* the structure builder opens first when the local server is there; a standalone
@@ -1798,6 +1876,7 @@ function ensureBuildStage() {
 function showBuiltStructure(result, options) {
   const intoEditor = !options || options.intoEditor !== false;
   buildState.current = result;
+  document.getElementById("v-build").classList.remove("empty");
   document.getElementById("build-sub").textContent = result.smiles;
   if (intoEditor && result.molblock_2d) loadIntoEditor(result.molblock_2d);
   ensureBuildStage().removeAllComponents();
@@ -1835,7 +1914,7 @@ function showBuiltStructure(result, options) {
       ? props.stereocenters + (props.unspecified_stereo ? " (" + props.unspecified_stereo +
         " undefined)" : "") : ""],
     ["logP", dash(props.logp)],
-    ["TPSA", props.tpsa ? props.tpsa + " Å²" : ""],
+    ["TPSA", props.tpsa != null ? props.tpsa + " Å²" : ""],
     ["Molar refractivity", dash(props.molar_refractivity)],
     ["Fraction C sp3", dash(props.fraction_csp3)],
     ["QED", dash(props.qed)],
@@ -1843,10 +1922,20 @@ function showBuiltStructure(result, options) {
     ["InChIKey", dash(props.inchikey)],
     ["SMILES", dash(props.smiles)],
   ];
-  document.getElementById("props").innerHTML = rows
-    .filter((row) => row[1] !== undefined && row[1] !== null && row[1] !== "")
-    .map((row) => "<div><span>" + row[0] + "</span><span>" + String(row[1]) + "</span></div>")
-    .join("");
+  const list = document.getElementById("props");
+  list.replaceChildren();
+  for (const [label, value] of rows) {
+    if (value === undefined || value === null || value === "") continue;
+    const row = document.createElement("div");
+    if (label === "InChIKey" || label === "SMILES") row.className = "long";
+    for (const text of [label, value]) {
+      const cell = document.createElement("span");
+      cell.textContent = text;
+      row.appendChild(cell);
+    }
+    list.appendChild(row);
+  }
+  list.scrollTop = 0;
   saveStore();
 }
 
@@ -1903,10 +1992,11 @@ document.getElementById("jsme-clear").addEventListener("click", async () => {
   }
   // the 3D structure was built from that drawing, so it goes too
   buildState.current = null;
+  document.getElementById("v-build").classList.add("empty");
   if (buildStage) buildStage.removeAllComponents();
   document.getElementById("build-sub").textContent = "";
   document.getElementById("props").innerHTML =
-    "<span class='hint' style='grid-column:span 2;margin:0'>Nothing built yet.</span>";
+    "<span class='hint' style='grid-column:1/-1;margin:0'>Nothing built yet.</span>";
   buildState.mol = "";
   saveStore();
   buildStatus(before ? "Drawing cleared - Restore the drawing puts it back."
@@ -2031,6 +2121,7 @@ document.getElementById("build-to-dock").addEventListener("click", () => {
   document.getElementById("ligand-sub").textContent = "builder ligand (not docked yet)";
   const nameField = document.getElementById("run-name");
   if (nameField && !nameField.value) nameField.value = defaultProjectName();
+  selectCard("run");
   showPanel("dock");
   runStatus("Using the builder ligand (" + buildState.current.smiles + "). Pick a receptor and press Run docking.");
 });

@@ -79,22 +79,26 @@ imported on 3.8), so run that command from the repository root.
 
 **Build or import a ligand.** In the *Structure builder* tab draw the molecule, or
 paste a SMILES / InChI / molblock / SDF into the Import card, or drop a file on it.
-Press *Build 3D* to get the 3D structure and the properties. *Download SDF*,
-*Download PDB* and *Copy SMILES* take it out; *Send to docking* passes it to the
-other tab. *Clear the drawing* empties the editor and keeps a copy that *Restore
+Press *Build 3D* to see the structure and its properties. Use *Save SDF*,
+*Save PDB* or *Copy SMILES* to export it. *Send to docking* opens the other tab
+with this structure selected. *Clear the drawing* keeps a copy that *Restore
 the drawing* puts back.
 
-**Set the box and run.** In the *Docking* tab choose a receptor (`.pdb`, `.cif`,
+**Set the box and run.** In *Docking → Setup*, choose a receptor (`.pdb`, `.cif`,
 `.pdbqt`) and a ligand (`.pdbqt`, `.sdf`, `.mol`, `.mol2`, `.smi`, `.pdb`), adjust
 centre, size and effort, pick Vina or smina, and press *Run docking*. *Centre box*
-frames the box in the receptor view; *Box around the ligand* fits the box to the
-pose on screen. If the tabs get in the way, *Hide panels* gives the three views the
-whole width.
+frames the box in the receptor view. *Box around the ligand* fits the box to the
+pose on screen.
 
-**Keep the result.** Click a row to inspect that pose. *Export results* writes a
-zip with the poses, the score table, the box and both input files; *Import
-results*, or dropping that zip anywhere on the Docking tab, opens it again exactly
-as it was. *Quit* stops the local server.
+**Inspect a result.** Select a row in *Docking modes* to change the pose. The
+complex occupies the large view, with the ligand and receptor alongside it.
+Click the expand icon in a view to focus on it. Press Esc to restore the three
+views. *Hide panels* frees the sidebar space for the viewer. On narrow screens,
+scroll below the views for the score table and controls.
+
+**Keep the result.** *Export results* saves a ZIP. Results saved by the server
+include both input files. To reopen a ZIP, use *Projects → Import results* or
+drop it on the Docking tab. *Quit* stops the local server.
 
 From the command line:
 
