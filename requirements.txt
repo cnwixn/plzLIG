@@ -1,0 +1,32 @@
+# Installed by launch.py / start.bat / start.sh into a private .venv
+#
+# launch.py looks for wheels/<system>-<machine>-py<XY>/ beside this file first and
+# installs from there without a network (see wheels/README.md). The requirements
+# below are what an online install resolves.
+#
+# Python 3.8 is supported. Each library keeps its current range on newer Pythons;
+# the "python_version < '3.9'" lines give the last release that still ships a
+# cp38 wheel, so a plain `pip install -r requirements.txt` on 3.8 resolves too
+# instead of failing on a newer release that has no 3.8 build.
+
+numpy>=1.24,<1.25 ; python_version < "3.9"
+numpy>=1.25 ; python_version >= "3.9"
+
+scipy>=1.10,<1.11 ; python_version < "3.9"
+scipy>=1.11 ; python_version >= "3.9"
+
+rdkit>=2023.9,<2024.3.3 ; python_version < "3.9"
+rdkit>=2024.3.3 ; python_version >= "3.9"
+
+gemmi>=0.6,<0.7.3 ; python_version < "3.9"
+gemmi>=0.7.3 ; python_version >= "3.9"
+
+# Meeko is the exception: 0.6.1 is the last release that runs on 3.8, but the
+# copy published on PyPI cannot even be imported there (it evaluates PEP 585
+# annotations, importlib.resources.files and dict merging at import time).
+# wheels/ carries a repackaged copy that does; tools/build-meeko38.py rebuilds it.
+# The path is read relative to the working directory, so install from the
+# repository root (launch.py does that for you). The wheel is pure Python, so
+# this file also serves macOS and Windows on 3.8.
+./wheels/linux-x86_64-py38/meeko-0.6.1-py3-none-any.whl ; python_version < "3.9"
+meeko>=0.7 ; python_version >= "3.9"

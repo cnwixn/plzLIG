@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plzLIG"
+version = "0.3.1"
+description = "Run AutoDock Vina or smina from Python or a local page, with a RDKit structure builder"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+rmsd = ["numpy>=1.24"]
+prep = ["meeko>=0.5", "rdkit", "gemmi", "scipy"]
+
+[project.scripts]
+plzLIG = "ligand_docking.cli:main"
+ligand-docking = "ligand_docking.cli:main"
+
+[tool.setuptools]
+packages = ["ligand_docking"]
+
+[tool.setuptools.package-data]
+ligand_docking = ["viewer/*.js", "viewer/*.html", "viewer/jsme/**/*", "viewer/ketcher/**/*"]

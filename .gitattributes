@@ -1,0 +1,19 @@
+* text=auto
+*.sh text eol=lf
+*.command text eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.whl binary
+*.exe binary
+*.dll binary
+*.obf binary
+*.wasm binary
+LICENSES/** -text
+bin/LICENSE-smina -text
+examples/** -text
+bin/vina_* binary
+bin/smina_win/openbabel/data/** -text
+ligand_docking/viewer/ketcher/** -text
+ligand_docking/viewer/jsme/** -text
+ligand_docking/viewer/ngl.js -text

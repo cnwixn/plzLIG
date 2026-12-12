@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>plzLIG</title>
+<link rel="icon" href="data:,">
+<script src="ngl.js"></script>
+<script src="parser.js"></script>
+<style>
+  :root {
+    --ink: #16202b; --ink-2: #5a6976; --line: #d9e0e6; --card: #fff;
+    --bg: #f1f4f7; --accent: #0d6b8a; --accent-soft: #e4f1f6; --good: #1a7f4b;
+    --editor-h: clamp(500px, 76vh, 880px);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .sub { color: var(--ink-2); font-size: 12px; }
+  .hdr-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .hdr-actions button { min-width: 0; }
+  .badge {
+    background: var(--accent-soft); color: var(--accent); border-radius: 999px;
+    padding: 3px 11px; font-size: 12px; font-weight: 600;
+  }
+  .badge.good { background: #e6f4ec; color: var(--good); }
+
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; min-height: 0; }
+  main.wide { grid-template-columns: minmax(0, 1fr); }
+  .views { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 12px; min-height: 0; }
+  .view {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    display: flex; flex-direction: column; overflow: hidden; min-height: 0;
+  }
+  .view h2 {
+    margin: 0; padding: 8px 12px; font-size: 11px; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--ink-2); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px; font-weight: 600;
+  }
+  .view h2 .meta { flex: 1; text-align: right; font-weight: 400; text-transform: none;
+    letter-spacing: 0; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; }
+  .mini {
+    font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 600;
+    color: var(--accent); border: 1px solid var(--line); border-radius: 6px;
+    padding: 3px 9px; cursor: pointer; white-space: nowrap; background: #fff;
+  }
+  .mini:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .viewport { flex: 1; min-height: 240px; position: relative; }
+
+  .side {
+    border-left: 1px solid var(--line); background: var(--card);
+    overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .run-grid { display: grid; grid-template-columns: 62px 1fr 1fr 1fr; gap: 6px 8px; align-items: center; }
+  .run-grid .lbl { font-size: 11px; color: var(--ink-2); }
+  .run-grid input { width: 100%; padding: 4px 6px; border: 1px solid var(--line);
+    border-radius: 6px; font-size: 12px; }
+  .run-files { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+  button.run {
+    width: 100%; margin-top: 10px; padding: 8px 10px; border: 0; border-radius: 7px;
+    background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button.run:disabled { opacity: .55; cursor: progress; }
+  .run-status { font-size: 11px; color: var(--ink-2); margin-top: 6px; min-height: 15px; }
+  .run-status.bad { color: #b3261e; }
+  .run-help { font-size: 11px; color: var(--ink-2); margin: 8px 0 0; line-height: 1.45; }
+  .run-files .lbl { display: block; font-size: 11px; color: var(--ink-2); margin-bottom: 4px; }
+  .run-files input[type=file] { font-size: 11px; margin-top: 2px; }
+  .run-files input[type=text] { width: 100%; padding: 4px 6px; border: 1px solid var(--line);
+    border-radius: 6px; font-size: 12px; margin-top: 2px; }
+  .project-list {
+    display: flex; flex-direction: column; gap: 4px;
+    max-height: min(200px, 26vh); overflow-y: auto; overscroll-behavior: contain;
+    padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  }
+  .project-list::-webkit-scrollbar { width: 8px; }
+  .project-list::-webkit-scrollbar-track { background: transparent; }
+  .project-list::-webkit-scrollbar-thumb { background: #cfd8de; border-radius: 4px; }
+  .project-list::-webkit-scrollbar-thumb:hover { background: #b3c0c9; }
+  .project-item {
+    padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+    font-size: 12px; display: flex; justify-content: space-between; gap: 8px;
+  }
+  .project-item:hover { background: var(--accent-soft); }
+  .project-item.active { border-color: var(--accent); background: var(--accent-soft); }
+  .project-item .score { color: var(--accent); font-weight: 600; white-space: nowrap; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 14px;
+  }
+  .card h3 {
+    margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--ink-2); font-weight: 600;
+  }
+  .table-scroll { max-height: 150px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 4px 8px; text-align: right; }
+  th { font-size: 11px; color: var(--ink-2); font-weight: 600; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  tbody tr { cursor: pointer; border-bottom: 1px solid #eef2f5; }
+  tbody tr:hover { background: #f7fafc; }
+  tbody tr.active { background: var(--accent-soft); font-weight: 600; }
+  tbody tr.active td:first-child { color: var(--accent); }
+
+  .file-row { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+  .file-row .label { font-size: 12px; color: var(--ink-2); }
+  .file-row .picked { font-size: 12px; color: var(--accent); word-break: break-all; }
+  .file-row input[type=file] { font-size: 12px; }
+  .controls { display: flex; flex-direction: column; gap: 7px; margin-top: 4px; }
+  label.ctl { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .hint { font-size: 12px; color: var(--ink-2); margin: 8px 0 0; }
+  .drop-hint {
+    display: block; margin-top: 3px; font-size: 11px; color: var(--ink-2); opacity: .85;
+  }
+  .drop-target {
+    outline: 2px dashed var(--accent); outline-offset: -4px; background: var(--accent-soft);
+  }
+
+  /* the docking result line sits at the top of the Docking tab */
+  .dock-bar {
+    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line);
+  }
+  .dock-bar b { font-size: 15px; font-weight: 600; }
+
+  /* heading and editor switch on one line */
+  .card-head {
+    display: flex; align-items: center; gap: 14px; margin: 0 0 9px;
+  }
+  .card-head h3 { margin: 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--ink-2); font-weight: 600; }
+  .card-head .switch { margin-left: auto; display: flex; align-items: center; gap: 12px;
+    font-size: 12px; color: var(--ink-2); text-transform: none; letter-spacing: 0; }
+  .card-head .switch label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+
+  dialog {
+    border: 1px solid var(--line); border-radius: 12px; padding: 0; max-width: 560px;
+    width: calc(100% - 40px); color: var(--ink); box-shadow: 0 18px 50px rgba(22, 32, 43, .22);
+  }
+  dialog::backdrop { background: rgba(22, 32, 43, .35); }
+  dialog .dlg-head {
+    display: flex; align-items: center; gap: 10px; padding: 13px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  dialog .dlg-head h3 { margin: 0; font-size: 14px; flex: 1; }
+  dialog .dlg-body { padding: 14px 18px 18px; font-size: 12px; line-height: 1.55; }
+  dialog .dlg-body ul { margin: 0; padding-left: 18px; }
+  dialog .dlg-body li { margin-bottom: 5px; }
+  dialog .dlg-body p { margin: 10px 0 0; color: var(--ink-2); }
+  @media (max-width: 980px) {
+    .views { grid-template-columns: 1fr; }
+  }
+
+  /* ---------------- top bar: tabs left, actions right ---------------- */
+  .tabs {
+    display: flex; align-items: center; gap: 6px; padding: 9px 20px 0; background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+  .tab {
+    border: 1px solid var(--line); border-bottom: 0; background: #f7fafc;
+    color: var(--ink-2); padding: 7px 16px; border-radius: 8px 8px 0 0;
+    font-size: 13px; cursor: pointer;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab.active { background: #fff; color: var(--accent); font-weight: 600; border-color: var(--accent); }
+  #panel-dock, #panel-build { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  [hidden] { display: none !important; }
+
+  /* ---------------- structure builder ---------------- */
+  .build {
+    flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px; padding: 12px; min-height: 0;
+  }
+  .build-left { display: flex; flex-direction: column; gap: 12px; overflow: auto;
+    overscroll-behavior: contain; min-height: 0; }
+  .build-right { display: flex; flex-direction: column; gap: 12px; overflow: auto;
+    overscroll-behavior: contain; min-height: 0; }
+  .build-right .view { flex: 0 0 auto; min-height: clamp(380px, 58vh, 700px); }
+  .jsme-box {
+    width: 100%; height: var(--editor-h); border: 1px solid var(--line); border-radius: 8px;
+    background: #fff; overflow: hidden;
+  }
+  iframe.jsme-box { display: block; }
+  .props { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; font-size: 12px; }
+  .props div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed #eef2f5; padding: 2px 0; }
+  .props span:first-child { color: var(--ink-2); }
+  .build-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .build-actions button.run { width: auto; margin-top: 0; padding: 6px 12px; }
+  .build-left .lbl { display: block; font-size: 11px; color: var(--ink-2); margin-bottom: 4px; }
+  .build-left .lbl input[type=text], .build-left .lbl textarea {
+    display: block; width: 100%; padding: 5px 8px; border: 1px solid var(--line);
+    border-radius: 6px; font-size: 12px; margin-top: 2px; font-family: inherit;
+  }
+  .engine-row { display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .engine-row label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .engine-row .ver { color: var(--ink-2); font-weight: 400; }
+  .engine-row .off { color: #b3261e; }
+  @media (max-width: 960px) {
+    .build { grid-template-columns: 1fr; overflow: auto; }
+    .build-left { overflow: visible; }
+    .build-right .view { min-height: 340px; }
+    :root { --editor-h: 420px; }
+  }
+</style>
+</head>
+<body>
+<nav class="tabs">
+  <button class="tab active" data-panel="build">Structure builder</button>
+  <button class="tab" data-panel="dock">Docking</button>
+  <span class="hdr-actions">
+    <button class="mini" id="toggle-panels" hidden>Hide panels</button>
+    <button class="mini" id="licences-btn">Licences</button>
+    <button class="mini" id="quit-btn">Quit</button>
+  </span>
+</nav>
+
+<div id="panel-dock" hidden>
+<div class="dock-bar">
+  <b id="title">Docking result</b>
+  <span class="sub" id="subtitle"></span>
+  <span class="badge good" id="mode-badge">mode 1</span>
+  <span class="badge" id="rmsd-badge" title="Reference RMSD matches atoms by file order after alignment."></span>
+</div>
+<main>
+  <div class="views">
+    <div class="view">
+      <h2>Ligand
+        <span class="meta" id="ligand-sub"></span>
+      </h2>
+      <div class="viewport" id="v-ligand"></div>
+    </div>
+    <div class="view">
+      <h2>Receptor
+        <span class="meta" id="receptor-sub"></span>
+      </h2>
+      <div class="viewport" id="v-protein"></div>
+    </div>
+    <div class="view">
+      <h2>Complex <span class="meta" id="complex-sub">docked pose</span></h2>
+      <div class="viewport" id="v-complex"></div>
+    </div>
+  </div>
+
+  <aside class="side" id="bottom">
+    <div class="card">
+      <h3>Docking modes</h3>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Mode</th><th>Affinity (kcal/mol)</th><th>RMSD l.b. (Å)</th><th>RMSD u.b. (Å)</th></tr>
+          </thead>
+          <tbody id="scores"></tbody>
+        </table>
+      </div>
+      <p class="hint">Click a row: the ligand and complex views switch to that pose.
+      A docking output file fills this table; a plain ligand file shows a single pose.</p>
+      <div class="build-actions" style="margin-top:8px">
+        <button class="mini" id="export-btn">Export results</button>
+      </div>
+    </div>
+
+    <div class="card" id="projects-card" style="display:none">
+      <h3>Projects <span id="project-count" style="font-weight:400;text-transform:none;letter-spacing:0"></span></h3>
+      <div class="project-list" id="project-list"></div>
+      <div class="build-actions" style="margin-top:8px">
+        <button class="mini" id="import-results">Import results</button>
+        <input type="file" id="import-results-file" accept=".zip" hidden>
+      </div>
+      <p class="hint">Every run is saved as a project folder; click one to reopen it and re-run it.
+      Drop an exported results zip anywhere on this page to open it exactly as it was saved.</p>
+    </div>
+
+    <div class="card" id="run-card" style="display:none">
+      <h3>Run docking</h3>
+      <div class="engine-row" id="engine-row">
+        <label class="ctl"><input type="radio" name="engine" value="vina" checked> AutoDock Vina <span class="ver" id="vina-ver"></span></label>
+        <label class="ctl"><input type="radio" name="engine" value="smina"> smina <span class="ver" id="smina-ver"></span></label>
+      </div>
+      <div class="run-files">
+        <label class="lbl">Project name
+          <input type="text" id="run-name" placeholder="my docking run">
+        </label>
+        <label class="lbl">Receptor — .pdbqt, .pdb, .cif (converted for you)
+          <input type="file" id="run-receptor" accept=".pdbqt,.pdb,.ent,.cif,.mmcif">
+          <span class="picked" id="receptor-file-name"></span>
+        </label>
+        <label class="lbl">Ligand — .pdbqt, .sdf, .mol, .mol2, .smi (converted for you)
+          <input type="file" id="run-ligand" accept=".pdbqt,.sdf,.mol,.mol2,.smi,.smiles,.pdb">
+          <span class="picked" id="ligand-file-name"></span>
+        </label>
+      </div>
+      <div class="run-grid">
+        <span class="lbl" title="centre of the search box in Angstrom">centre</span>
+        <input type="text" id="run-cx" placeholder="x">
+        <input type="text" id="run-cy" placeholder="y">
+        <input type="text" id="run-cz" placeholder="z">
+        <span class="lbl" title="box edge lengths in Angstrom">size</span>
+        <input type="text" id="run-sx" placeholder="20">
+        <input type="text" id="run-sy" placeholder="20">
+        <input type="text" id="run-sz" placeholder="20">
+        <span class="lbl" title="exhaustiveness: higher is slower and more reliable">effort</span>
+        <input type="text" id="run-ex" value="8" style="grid-column: span 3">
+        <span class="lbl" title="most poses to return">poses</span>
+        <input type="text" id="run-poses" value="9" style="grid-column: span 3">
+      </div>
+      <div class="build-actions" style="margin-top:8px">
+        <button class="mini" id="centre-box" title="put the box in the middle of the receptor view">Centre box</button>
+        <button class="mini" id="box-from-pose" title="put the search box around the ligand on screen: copies its centre and its size">Box around the ligand</button>
+      </div>
+      <p class="run-help">
+        <b>centre</b> = where the box sits (Å). <b>size</b> = how big the box is (Å);
+        bigger means a wider search and a longer run. <b>effort</b> = exhaustiveness:
+        how many independent searches run, 8 for a quick look, 32–64 for a result
+        worth keeping. <b>poses</b> = the most poses to return (9); fewer come back
+        when the searches only find a few genuinely different pockets.
+        <b>Centre box</b> moves the receptor view until the box sits in the middle;
+        <b>box around the ligand</b> copies the centre and size of the pose in the viewer,
+        so the box wraps that ligand.
+      </p>
+      <button class="run" id="run-btn">Run docking</button>
+      <div class="run-status" id="run-status"></div>
+    </div>
+
+    <div class="card">
+      <h3>Display</h3>
+      <div class="controls">
+        <label class="ctl"><input type="checkbox" id="surface"> Receptor surface</label>
+        <label class="ctl"><input type="checkbox" id="crystal"> Crystal pose (grey)</label>
+        <label class="ctl"><input type="checkbox" id="spin"> Spin all views</label>
+      </div>
+      <p class="hint">Drag to rotate, scroll to zoom, right-drag to translate.</p>
+    </div>
+  </aside>
+</main>
+</div>
+
+<div id="panel-build">
+  <div class="build">
+    <div class="build-left">
+      <div class="card">
+        <div class="card-head">
+          <h3>2D structure editor</h3>
+          <span class="switch" id="editor-row">
+            <label><input type="radio" name="editor2d" value="jsme" checked> JSMe</label>
+            <label><input type="radio" name="editor2d" value="ketcher"> Ketcher</label>
+          </span>
+        </div>
+        <div id="jsme-container" class="jsme-box"></div>
+        <iframe id="ketcher-frame" class="jsme-box" title="Ketcher editor" hidden></iframe>
+        <div class="build-actions">
+          <button class="run" id="build-run">Build 3D</button>
+          <button class="mini" id="jsme-clear">Clear the drawing</button>
+          <button class="mini" id="jsme-restore" hidden>Restore the drawing</button>
+        </div>
+        <p class="hint">Draw with the editor's own menus, or load a structure from the import box below.
+        <b>Build 3D</b> sends the drawing to RDKit; the drawing is kept, so it is
+        still here when you come back.</p>
+      </div>
+      <div class="card" id="import-card">
+        <h3>Import</h3>
+        <label class="lbl">SMILES, InChI, molblock or SDF text
+          <textarea id="structure-text" rows="3" placeholder="CC(=O)Oc1ccccc1C(=O)O">CC(=O)Oc1ccccc1C(=O)O</textarea>
+        </label>
+        <div class="build-actions">
+          <button class="mini" id="text-build">Load this structure</button>
+          <button class="mini" id="text-example">Example</button>
+        </div>
+        <p class="hint" style="margin-top:8px">The box starts with aspirin
+        (<code>CC(=O)Oc1ccccc1C(=O)O</code>) as an example &mdash; replace it with your own
+        SMILES, InChI, molblock or SDF text.</p>
+        <label class="lbl" style="margin-top:10px">or a file &mdash; drag one here, or pick it:
+          <span class="drop-hint">.sdf .sd .mol .mdl .mol2 .pdb .ent .smi .smiles .inchi .txt</span>
+          <input type="file" id="struct-file" accept=".sdf,.sd,.mol,.mdl,.mol2,.pdb,.ent,.smi,.smiles,.inchi,.txt">
+        </label>
+      </div>
+    </div>
+    <div class="build-right">
+      <div class="view">
+        <h2>3D structure <span class="meta" id="build-sub"></span></h2>
+        <div class="viewport" id="v-build"></div>
+      </div>
+      <div class="card">
+        <h3>Properties</h3>
+        <div class="props" id="props"><span class="hint" style="grid-column:span 2;margin:0">Nothing built yet.</span></div>
+        <div class="build-actions">
+          <button class="mini" id="build-sdf">Download SDF</button>
+          <button class="mini" id="build-pdb">Download PDB</button>
+          <button class="mini" id="build-smiles-btn">Copy SMILES</button>
+          <button class="mini" id="build-to-dock">Send to docking</button>
+        </div>
+        <div class="run-status" id="build-status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog id="licences-dialog">
+  <div class="dlg-head">
+    <h3>Third-party components</h3>
+    <button class="mini" id="licences-close">Close</button>
+  </div>
+  <div class="dlg-body">
+    <ul>
+      <li><b>AutoDock Vina</b> &mdash; Apache-2.0</li>
+      <li><b>smina</b> &mdash; GPL-2.0 (a separate program, started as its own process)</li>
+      <li><b>Open Babel</b> (PDBQT plugin used by smina) &mdash; GPL-2.0</li>
+      <li><b>JSMe</b> by Peter Ertl and Bruno Bienfait &mdash; BSD-3-Clause</li>
+      <li><b>Ketcher</b> by EPAM Systems &mdash; Apache-2.0</li>
+      <li><b>NGL</b> &mdash; MIT</li>
+      <li><b>RDKit</b> &mdash; BSD-3-Clause</li>
+    </ul>
+    <p>Full licence texts are in the <code>LICENSES</code> folder of the project and in
+    <code>THIRD_PARTY_NOTICES.md</code>. The viewer code itself is MIT.</p>
+    <p>Files you load are parsed on your own machine: nothing is uploaded, and the structures
+    you open are drawn in this page only.</p>
+  </div>
+</dialog>
+
+<script>
+const P = window.DockParser;
+const DATA = /*__DATA__*/{};
+let dockTitle = DATA.title || "Docking result";
+
+const stages = {
+  ligand: new NGL.Stage("v-ligand", { backgroundColor: "white", tooltip: true }),
+  receptor: new NGL.Stage("v-protein", { backgroundColor: "white", tooltip: true }),
+  complex: new NGL.Stage("v-complex", { backgroundColor: "white", tooltip: true }),
+};
+
+const state = {
+  receptor: DATA.receptor,
+  receptorLabel: DATA.receptorLabel,
+  ligandLabel: DATA.ligandLabel || null,
+  poses: DATA.poses,
+  crystal: DATA.crystal,
+  crystalRmsd: DATA.crystalRmsd,
+  engineLabel: null,
+  engineVersion: null,
+  projectId: null,
+  importedZip: null,
+};
+
+let proteinReps = [];
+const surfaceReps = new Map();
+let ligandLone = null;
+let ligandInComplex = null;
+let crystalComp = null;
+let focusedOnce = false;
+let poseRevision = 0;
+let receptorRevision = 0;
+let crystalRevision = 0;
+let projectRevision = 0;
+
+function clearCrystal() {
+  ++crystalRevision;
+  if (crystalComp) { stages.complex.removeComponent(crystalComp); crystalComp = null; }
+  document.getElementById("crystal").checked = false;
+}
+
+function blob(text) { return new Blob([text], { type: "text/plain" }); }
+function load(stage, text, ext) { return stage.loadFile(blob(text), { ext: ext || "pdb" }); }
+
+function setProtein(keepView) {
+  const revision = ++receptorRevision;
+  clearCrystal();
+  document.getElementById("receptor-sub").textContent = state.receptorLabel;
+  proteinReps.forEach((comp) => {
+    comp.stage.removeComponent(comp);
+  });
+  proteinReps = [];
+  // the surface belonged to the old receptor, so it goes with it
+  surfaceReps.clear();
+  const surfaceBox = document.getElementById("surface");
+  if (surfaceBox) surfaceBox.checked = false;
+  if (!state.receptor.text) return Promise.resolve();
+  return Promise.all([
+    load(stages.receptor, state.receptor.text, state.receptor.ext).then((comp) => {
+      if (revision !== receptorRevision) { stages.receptor.removeComponent(comp); return; }
+      comp.addRepresentation("cartoon", { colorScheme: "sstruc", opacity: 0.95 });
+      proteinReps.push(comp);
+      if (!keepView) { comp.autoView(0); setTimeout(() => { if (revision === receptorRevision) comp.autoView(300); }, 400); }
+    }),
+    load(stages.complex, state.receptor.text, state.receptor.ext).then((comp) => {
+      if (revision !== receptorRevision) { stages.complex.removeComponent(comp); return; }
+      comp.addRepresentation("cartoon", { colorScheme: "sstruc", opacity: 0.55 });
+      proteinReps.push(comp);
+      if (!keepView) { comp.autoView(0); setTimeout(() => { if (revision === receptorRevision) comp.autoView(300); }, 400); }
+    }),
+  ]);
+}
+
+function showPose(index) {
+  const revision = ++poseRevision;
+  index = Math.max(0, Math.min(index, state.poses.length - 1));
+  document.querySelectorAll("#scores tr").forEach((row, i) => {
+    row.classList.toggle("active", i === index);
+  });
+  const pose = state.poses[index];
+  if (!pose) return;
+
+  if (ligandLone) { stages.ligand.removeComponent(ligandLone); ligandLone = null; }
+  if (ligandInComplex) { stages.complex.removeComponent(ligandInComplex); ligandInComplex = null; }
+
+  load(stages.ligand, pose.pdb, pose.ext).then((comp) => {
+    if (revision !== poseRevision) { stages.ligand.removeComponent(comp); return; }
+    comp.addRepresentation("ball+stick", { colorScheme: "element", radiusScale: 1.6, aspectRatio: 2.2 });
+    ligandLone = comp;
+    stages.ligand.autoView(0);
+    setTimeout(() => { if (ligandLone === comp) comp.autoView(400); }, 300);
+  });
+
+  load(stages.complex, pose.pdb, pose.ext).then((comp) => {
+    if (revision !== poseRevision) { stages.complex.removeComponent(comp); return; }
+    comp.addRepresentation("ball+stick", { colorScheme: "element", radiusScale: 1.3, aspectRatio: 2.0 });
+    ligandInComplex = comp;
+  });
+
+  const score = (pose.affinity === null || pose.affinity === undefined)
+    ? "" : " · " + pose.affinity.toFixed(2) + " kcal/mol";
+  document.getElementById("mode-badge").textContent = "mode " + pose.mode + score;
+  document.getElementById("complex-sub").textContent = "mode " + pose.mode + score;
+  document.getElementById("ligand-sub").textContent =
+    (state.ligandLabel ? state.ligandLabel + " · " : "") + "pose " + pose.mode;
+}
+
+function rebuildTable() {
+  const tbody = document.getElementById("scores");
+  tbody.innerHTML = "";
+  if (!state.poses.length) {
+    tbody.innerHTML = "<tr><td colspan='4' style='text-align:left;color:#5a6976'>" +
+      "No poses yet — choose a receptor and a ligand, then Run docking.</td></tr>";
+  }
+  const fmt = (v) => (v === null || v === undefined || Number.isNaN(v)) ? "–" : v.toFixed(2);
+  state.poses.forEach((pose, index) => {
+    const row = document.createElement("tr");
+    row.innerHTML = "<td>" + pose.mode + "</td><td>" + fmt(pose.affinity) + "</td>" +
+      "<td>" + fmt(pose.rmsd_lb) + "</td><td>" + fmt(pose.rmsd_ub) + "</td>";
+    row.addEventListener("click", () => showPose(index));
+    tbody.appendChild(row);
+  });
+  document.getElementById("rmsd-badge").textContent =
+    (state.crystalRmsd === null || state.crystalRmsd === undefined)
+      ? (state.crystal ? "reference RMSD unavailable" : "no reference pose")
+      : "pose 1 · approx. reference RMSD " + state.crystalRmsd + " Å";
+}
+
+function refresh(keepView) {
+  focusedOnce = false;
+  document.getElementById("receptor-sub").textContent = state.receptorLabel;
+  rebuildTable();
+  setProtein(keepView);
+  showPose(0);
+}
+
+/* ---------------- files chosen in the Run panel ---------------- */
+
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Could not read " + file.name));
+    reader.readAsText(file);
+  });
+}
+
+function showChosenFile(inputId, labelId) {
+  const input = document.getElementById(inputId);
+  const label = document.getElementById(labelId);
+  if (!label) return;
+  const file = input && input.files && input.files[0];
+  label.textContent = file ? file.name : "";
+}
+
+document.getElementById("run-receptor").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  showChosenFile("run-receptor", "receptor-file-name");
+  ++projectRevision;
+  const text = await readFile(file);
+  if (event.target.files[0] !== file) return;
+  const kind = P.sniff(file.name, text);
+  state.receptor = {
+    text: (kind === "pdbqt" || kind === "poses") ? P.pdbqtToPdb(text) : text,
+    ext: kind === "cif" ? "cif" : (kind === "mol2" ? "mol2" : "pdb"),
+  };
+  state.receptorLabel = file.name;
+  resetComplex("New receptor loaded — run a docking to fill the complex.");
+  refresh(false);
+  prefillBox();
+  drawBox();
+});
+
+document.getElementById("run-ligand").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  showChosenFile("run-ligand", "ligand-file-name");
+  builderLigand = null;
+  ++projectRevision;
+  const text = await readFile(file);
+  if (event.target.files[0] !== file) return;
+  const kind = P.sniff(file.name, text);
+  if (kind === "poses") {
+    const poses = P.parseVinaOut(text);
+    if (!poses.length) { alert("No poses found in " + file.name); return; }
+    resetComplex();
+    state.ligandLabel = file.name;
+    dockTitle = file.name;
+    document.getElementById("title").textContent = dockTitle;
+    setDockingSubtitle("", "", "");
+    document.getElementById("run-name").value = file.name.replace(/\.[^.]+$/, "");
+    state.poses = poses.map((pose) => ({ ...pose, ext: "pdb" }));
+    state.crystal = null;
+    state.crystalRmsd = null;
+    rebuildTable();
+    showPose(0);
+    prefillBox();
+  } else {
+    const ext = kind === "sdf" ? "sdf" : (kind === "mol2" ? "mol2" : "pdb");
+    const pdb = kind === "pdbqt" ? P.pdbqtToPdb(text) : text;
+    resetComplex("New ligand loaded — run a docking to fill the complex.");
+    if (ligandLone) { stages.ligand.removeComponent(ligandLone); ligandLone = null; }
+    const revision = poseRevision;
+    load(stages.ligand, pdb, ext).then((comp) => {
+      if (revision !== poseRevision) { stages.ligand.removeComponent(comp); return; }
+      comp.addRepresentation("ball+stick", { colorScheme: "element", radiusScale: 1.6, aspectRatio: 2.2 });
+      ligandLone = comp;
+      comp.autoView(400);
+    });
+    document.getElementById("ligand-sub").textContent = file.name + " (not docked yet)";
+  }
+});
+
+/* ---------------- clearing the complex when the inputs change ---------------- */
+
+function resetComplex(message) {
+  ++poseRevision;
+  clearCrystal();
+  state.engineLabel = null;
+  state.engineVersion = null;
+  state.poses = [];
+  state.crystal = null;
+  state.crystalRmsd = null;
+  state.projectId = null;
+  state.importedZip = null;
+  if (ligandLone) { stages.ligand.removeComponent(ligandLone); ligandLone = null; }
+  if (ligandInComplex) { stages.complex.removeComponent(ligandInComplex); ligandInComplex = null; }
+  const scores = document.getElementById("scores");
+  scores.replaceChildren();
+  const cell = scores.insertRow().insertCell();
+  cell.colSpan = 4;
+  cell.style.textAlign = "left";
+  cell.textContent = message || "No poses yet — run a docking.";
+  document.getElementById("mode-badge").textContent = "no poses yet";
+  document.getElementById("complex-sub").textContent = "run a docking";
+  document.getElementById("ligand-sub").textContent = "—";
+  document.getElementById("rmsd-badge").textContent = "no reference pose";
+}
+
+/* ---------------- search box in the receptor view ---------------- */
+
+let boxComp = null;
+
+function boxPdb(center, size) {
+  const half = size.map((value) => value / 2);
+  const corners = [];
+  for (const dx of [-1, 1]) for (const dy of [-1, 1]) for (const dz of [-1, 1]) {
+    corners.push([center[0] + dx * half[0], center[1] + dy * half[1], center[2] + dz * half[2]]);
+  }
+  let pdb = "";
+  corners.forEach((point, index) => {
+    const atom = String(index + 1).padStart(5);
+    const x = point[0].toFixed(3).padStart(8);
+    const y = point[1].toFixed(3).padStart(8);
+    const z = point[2].toFixed(3).padStart(8);
+    pdb += `HETATM${atom}  C   BOX A   1    ${x}${y}${z}  1.00  0.00           C\n`;
+  });
+  for (let i = 0; i < 8; i += 1) {
+    for (let j = i + 1; j < 8; j += 1) {
+      const differing = [0, 1, 2].filter((k) => corners[i][k] !== corners[j][k]).length;
+      if (differing === 1) {
+        pdb += `CONECT${String(i + 1).padStart(5)}${String(j + 1).padStart(5)}\n`;
+      }
+    }
+  }
+  return pdb + "END\n";
+}
+
+function clearBox() {
+  if (boxComp) { stages.receptor.removeComponent(boxComp); boxComp = null; }
+}
+
+function drawBox() {
+  const value = (id) => parseFloat(document.getElementById(id).value);
+  const center = [value("run-cx"), value("run-cy"), value("run-cz")];
+  const size = [value("run-sx"), value("run-sy"), value("run-sz")];
+  if (![...center, ...size].every(Number.isFinite)) { clearBox(); return; }
+  clearBox();
+  load(stages.receptor, boxPdb(center, size), "pdb").then((comp) => {
+    /* a thicker line than NGL's default so the box reads clearly on top of the protein */
+    comp.addRepresentation("licorice", { colorScheme: "uniform", colorValue: 0x0d6b8a, radiusScale: 0.62 });
+    comp.addRepresentation("ball+stick", { colorScheme: "uniform", colorValue: 0x0d6b8a, radiusScale: 0.5, aspectRatio: 1.0 });
+    boxComp = comp;
+    stages.receptor.viewer.requestRender();
+  });
+}
+
+["run-cx", "run-cy", "run-cz", "run-sx", "run-sy", "run-sz"].forEach((id) => {
+  document.getElementById(id).addEventListener("change", drawBox);
+});
+
+/* put the box in the middle of the receptor view without changing the zoom */
+document.getElementById("centre-box").addEventListener("click", () => {
+  if (!boxComp) { drawBox(); }
+  const comp = boxComp;
+  if (!comp) { runStatus("Fill in the box first.", true); return; }
+  try {
+    if (typeof comp.centerView === "function") comp.centerView(false);
+    else comp.autoView(400);
+  } catch (err) {
+    try { comp.autoView(400); } catch (ignored) { /* the view is already fine */ }
+  }
+  stages.receptor.viewer.requestRender();
+  runStatus("Receptor view centred on the docking box.");
+});
+
+/* copy the centre and size of the pose that is on screen */
+document.getElementById("box-from-pose").addEventListener("click", () => {
+  if (!prefillBox(true)) {
+    runStatus("Load a ligand or a docking result first, so there is a position to copy.", true);
+    return;
+  }
+  drawBox();
+  runStatus("Box set on the ligand.");
+});
+
+/* ---------------- display options ---------------- */
+
+document.getElementById("surface").addEventListener("change", (event) => {
+  if (event.target.checked) {
+    proteinReps.forEach((comp) => {
+      const rep = comp.addRepresentation("surface",
+        { colorScheme: "uniform", colorValue: 0xaab4bd, opacity: 0.22, surfaceType: "av" });
+      surfaceReps.set(comp, rep);
+    });
+  } else {
+    surfaceReps.forEach((rep, comp) => {
+      try { comp.removeRepresentation(rep); } catch (e) {}
+    });
+    surfaceReps.clear();
+  }
+});
+
+document.getElementById("crystal").addEventListener("change", (event) => {
+  const revision = ++crystalRevision;
+  if (event.target.checked && state.crystal && !crystalComp) {
+    load(stages.complex, state.crystal.text, state.crystal.ext).then((comp) => {
+      if (revision !== crystalRevision) { stages.complex.removeComponent(comp); return; }
+      comp.addRepresentation("licorice", { colorScheme: "uniform", colorValue: 0x8a8a8a });
+      crystalComp = comp;
+    });
+  } else if (!event.target.checked && crystalComp) {
+    stages.complex.removeComponent(crystalComp);
+    crystalComp = null;
+  }
+});
+
+document.getElementById("spin").addEventListener("change", (event) => {
+  Object.values(stages).forEach((stage) => stage.setSpin(event.target.checked));
+  if (buildStage) buildStage.setSpin(event.target.checked);
+});
+
+document.getElementById("toggle-panels").addEventListener("click", (event) => {
+  const bottom = document.getElementById("bottom");
+  const main = document.querySelector("main");
+  const hiding = bottom.style.display !== "none";
+  bottom.style.display = hiding ? "none" : "";
+  if (main) main.classList.toggle("wide", hiding);
+  event.target.textContent = hiding ? "Show panels" : "Hide panels";
+  requestAnimationFrame(() => {
+    Object.values(stages).forEach((stage) => stage.handleResize());
+  });
+});
+
+window.addEventListener("resize", () => {
+  Object.values(stages).forEach((stage) => stage.handleResize());
+  if (buildStage) buildStage.handleResize();
+});
+
+/* keep the WebGL canvases in step with their grid cells */
+if (window.ResizeObserver) {
+  const observer = new ResizeObserver(() => {
+    Object.values(stages).forEach((stage) => stage.handleResize());
+    if (buildStage) buildStage.handleResize();
+  });
+  document.querySelectorAll(".viewport").forEach((node) => observer.observe(node));
+}
+
+function pdbPoints(text) {
+  const points = [];
+  for (const line of String(text || "").split("\n")) {
+    if (line.startsWith("ATOM") || line.startsWith("HETATM")) {
+      const x = parseFloat(line.slice(30, 38));
+      const y = parseFloat(line.slice(38, 46));
+      const z = parseFloat(line.slice(46, 54));
+      if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) points.push([x, y, z]);
+    }
+  }
+  return points;
+}
+
+/* centre and size are pre-filled from a pose that already sits in the pocket */
+function prefillBox(force) {
+  const source = (state.crystal && state.crystal.text) || (state.poses[0] && state.poses[0].pdb);
+  const points = pdbPoints(source);
+  if (!points.length) return false;
+  const low = [Infinity, Infinity, Infinity];
+  const high = [-Infinity, -Infinity, -Infinity];
+  const sum = [0, 0, 0];
+  for (const point of points) {
+    for (let i = 0; i < 3; i += 1) {
+      sum[i] += point[i];
+      if (point[i] < low[i]) low[i] = point[i];
+      if (point[i] > high[i]) high[i] = point[i];
+    }
+  }
+  const centre = sum.map((value) => (value / points.length).toFixed(2));
+  const size = [0, 1, 2].map((i) => Math.max(18, (high[i] - low[i]) + 12).toFixed(1));
+  const fill = (id, value) => {
+    const node = document.getElementById(id);
+    if (node && (force || !node.value.trim())) node.value = value;
+  };
+  fill("run-cx", centre[0]); fill("run-cy", centre[1]); fill("run-cz", centre[2]);
+  fill("run-sx", size[0]); fill("run-sy", size[1]); fill("run-sz", size[2]);
+  return true;
+}
+
+/* ---------------- run docking (only when served by `ligand-docking serve`) ---------------- */
+
+if (DATA.serverMode) {
+  document.getElementById("run-card").style.display = "";
+  document.getElementById("projects-card").style.display = "";
+}
+
+function defaultProjectName() {
+  const now = new Date();
+  const pad = (value) => String(value).padStart(2, "0");
+  return "docking-" + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
+    "-" + pad(now.getHours()) + pad(now.getMinutes());
+}
+
+/* The header line names the docking program behind what is on screen. */
+function setDockingSubtitle(label, version, extra) {
+  const parts = [];
+  if (label) parts.push(version ? label + " " + version : label);
+  if (extra) parts.push(extra);
+  const node = document.getElementById("subtitle");
+  node.textContent = parts.join(" · ");
+  node.hidden = parts.length === 0;
+}
+
+async function refreshProjects() {
+  if (!DATA.serverMode) return;
+  try {
+    const response = await fetch("/api/projects");
+    const data = await response.json();
+    const list = document.getElementById("project-list");
+    list.innerHTML = "";
+    for (const project of (data.projects || [])) {
+      const item = document.createElement("div");
+      item.className = "project-item";
+      item.dataset.id = project.id;
+      const affinity = project.poses?.[0]?.affinity;
+      const best = Number.isFinite(affinity) ? affinity.toFixed(2) + " kcal/mol" : "-";
+      const engine = project.engine_label
+        ? project.engine_label + (project.engine_version ? " " + project.engine_version : "")
+        : "AutoDock Vina";
+      const label = document.createElement("span");
+      const details = document.createElement("small");
+      details.textContent = engine + " · " + project.created;
+      label.append(String(project.name), document.createElement("br"), details);
+      const score = document.createElement("span");
+      score.className = "score";
+      score.textContent = best;
+      item.append(label, score);
+      item.addEventListener("click", () => loadProject(project.id));
+      list.appendChild(item);
+    }
+    const count = (data.projects || []).length;
+    document.getElementById("project-count").textContent = count ? "(" + count + ")" : "";
+    if (!count) {
+      list.innerHTML = "<p class='hint' style='margin:0'>No projects yet.</p>";
+    }
+  } catch (err) {
+    document.getElementById("project-list").textContent = String(err);
+  }
+}
+
+async function attachProjectFile(inputId, labelId, projectId, name, revision) {
+  const input = document.getElementById(inputId);
+  const response = await fetch("/api/project_file?id=" + encodeURIComponent(projectId) +
+    "&name=" + encodeURIComponent(name));
+  if (revision !== projectRevision) return false;
+  if (!response.ok) {
+    input.value = "";
+    showChosenFile(inputId, labelId);
+    return false;
+  }
+  const blob = await response.blob();
+  if (revision !== projectRevision) return false;
+  const file = new File([blob], name, { type: "chemical/x-pdbqt" });
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  input.files = transfer.files;
+  showChosenFile(inputId, labelId);
+  return true;
+}
+
+function applyProjectSettings(project) {
+  for (const [values, fields] of [[project.center, ["cx", "cy", "cz"]],
+                                  [project.size, ["sx", "sy", "sz"]]]) {
+    const valid = Array.isArray(values) && values.length === 3 && values.every(Number.isFinite);
+    fields.forEach((field, index) => {
+      document.getElementById("run-" + field).value = valid ? values[index] : "";
+    });
+  }
+  for (const [id, value] of [["run-ex", project.exhaustiveness], ["run-poses", project.num_modes]]) {
+    const field = document.getElementById(id);
+    field.value = Number.isInteger(value) && value > 0 ? value : field.defaultValue;
+  }
+  document.getElementById("run-name").value = project.name || "";
+  const engine = project.engine || "vina";
+  const radio = Array.from(document.querySelectorAll("input[name=engine]"))
+    .find((input) => input.value === engine);
+  if (radio && !radio.disabled) radio.checked = true;
+  drawBox();
+}
+
+function clearRunFiles() {
+  builderLigand = null;
+  for (const role of ["receptor", "ligand"]) {
+    document.getElementById("run-" + role).value = "";
+    showChosenFile("run-" + role, role + "-file-name");
+  }
+}
+
+async function loadProject(projectId) {
+  const revision = ++projectRevision;
+  const response = await fetch("/api/project?id=" + encodeURIComponent(projectId));
+  const data = await response.json();
+  if (revision !== projectRevision) return;
+  if (!data.ok) { runStatus(data.error || "Could not open the project.", true); return; }
+  document.querySelectorAll(".project-item").forEach((node) => {
+    node.classList.toggle("active", node.dataset.id === data.project.id);
+  });
+  clearRunFiles();
+  state.receptor = { text: data.receptor_pdb, ext: "pdb" };
+  state.receptorLabel = data.project.name;
+  state.poses = data.poses.map((pose) => ({ ...pose, ext: "pdb" }));
+  state.ligandLabel = data.project.name;
+  state.crystal = null;
+  state.crystalRmsd = null;
+  state.projectId = data.project.id;
+  state.importedZip = null;
+  dockTitle = data.project.name;
+  document.getElementById("title").textContent = dockTitle;
+  state.engineLabel = data.project.engine_label || "AutoDock Vina";
+  state.engineVersion = data.project.engine_version || null;
+  setDockingSubtitle(state.engineLabel, state.engineVersion, data.project.created);
+  await setProtein(false);
+  if (revision !== projectRevision) return;
+  rebuildTable();
+  showPose(0);
+  applyProjectSettings(data.project);
+
+  /* put the project's own structures back into the Run panel, ready to re-run */
+  const receptorOk = await attachProjectFile("run-receptor", "receptor-file-name", data.project.id, "receptor.pdbqt", revision);
+  if (revision !== projectRevision) return;
+  const ligandOk = await attachProjectFile("run-ligand", "ligand-file-name", data.project.id, "ligand.pdbqt", revision);
+  if (revision !== projectRevision) return;
+  const opened = "Opened project " + data.project.name + " (" + state.engineLabel + ").";
+  runStatus(opened + (receptorOk && ligandOk ? " Input files loaded." : " Some input files are missing."));
+}
+
+function runStatus(text, bad) {
+  const node = document.getElementById("run-status");
+  node.textContent = text || "";
+  node.className = "run-status" + (bad ? " bad" : "");
+}
+
+function readBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const bytes = new Uint8Array(reader.result);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      resolve(btoa(binary));
+    };
+    reader.onerror = () => reject(new Error("Could not read " + file.name));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+document.getElementById("run-btn").addEventListener("click", async () => {
+  const receptorFile = document.getElementById("run-receptor").files[0];
+  const ligandFile = document.getElementById("run-ligand").files[0] || builderLigand;
+  if (!receptorFile || !ligandFile) {
+    runStatus("Choose a receptor and a ligand first, or build one in the Structure builder.", true);
+    return;
+  }
+  const value = (id) => document.getElementById(id).value.trim();
+  const center = [value("run-cx"), value("run-cy"), value("run-cz")];
+  const size = [value("run-sx"), value("run-sy"), value("run-sz")];
+  if ([...center, ...size].some((part) => !part || !Number.isFinite(Number(part))) ||
+      size.some((part) => Number(part) <= 0)) {
+    runStatus("Enter a centre and a positive size for all three box axes.", true);
+    return;
+  }
+  const button = document.getElementById("run-btn");
+  const revision = ++projectRevision;
+  button.disabled = true;
+  const engine = selectedEngine();
+  runStatus("Running " + engineLabel(engine) + "...");
+  try {
+    const payload = {
+      engine: engine,
+      receptor_name: receptorFile.name,
+      receptor_b64: await readBase64(receptorFile),
+      ligand_name: ligandFile.name,
+      ligand_b64: ligandFile.b64 || await readBase64(ligandFile),
+      project_name: value("run-name") || defaultProjectName(),
+      center: center.map(Number),
+      size: size.map(Number),
+      exhaustiveness: Number(value("run-ex") || 8),
+      num_modes: Number(value("run-poses") || 9),
+    };
+    const response = await fetch("/api/dock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (revision !== projectRevision) { refreshProjects(); return; }
+    if (!data.ok) {
+      runStatus(data.error || (engineLabel(engine) + " failed."), true);
+      return;
+    }
+    state.poses = data.poses.map((pose) => ({ ...pose, ext: "pdb" }));
+    state.ligandLabel = data.ligand_name;
+    state.crystal = null;
+    state.crystalRmsd = null;
+    state.projectId = data.project ? data.project.id : null;
+    state.importedZip = null;
+    if (data.receptor_pdb) {
+      state.receptor = { text: data.receptor_pdb, ext: "pdb" };
+      state.receptorLabel = receptorFile.name;
+      await setProtein(false);
+      if (revision !== projectRevision) return;
+    }
+    rebuildTable();
+    showPose(0);
+    prefillBox();
+    drawBox();
+    if (data.project) {
+      document.getElementById("run-name").value = data.project.name;
+      state.engineLabel = data.engine_label || engineLabel(engine);
+      state.engineVersion = data.engine_version || null;
+      setDockingSubtitle(state.engineLabel, state.engineVersion, data.project.created);
+      refreshProjects();
+    }
+    const best = data.poses[0].affinity;
+    runStatus("Saved as \"" + (data.project ? data.project.name : "project") + "\" with " +
+      (data.engine_label || engineLabel(engine)) + ": " + state.poses.length +
+      " poses, best " + (best == null ? "unscored" : best.toFixed(2) + " kcal/mol") + ".");
+  } catch (err) {
+    runStatus(String(err), true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+/* ---------------- export the current result as one zip ----------------
+   The archive is written in the page: stored entries, no library, no server call. */
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let value = n;
+    for (let k = 0; k < 8; k += 1) {
+      value = (value & 1) ? (0xEDB88320 ^ (value >>> 1)) : (value >>> 1);
+    }
+    table[n] = value >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let value = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i += 1) {
+    value = CRC_TABLE[(value ^ bytes[i]) & 0xFF] ^ (value >>> 8);
+  }
+  return (value ^ 0xFFFFFFFF) >>> 0;
+}
+
+function zipFiles(files) {
+  const encoder = new TextEncoder();
+  const chunks = [];
+  const central = [];
+  const now = new Date();
+  const time = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const date = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  let offset = 0;
+  for (const file of files) {
+    const nameBytes = encoder.encode(file.name);
+    const data = file.text === undefined ? file.data : encoder.encode(file.text);
+    const crc = crc32(data);
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, time, true);
+    lv.setUint16(12, date, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    chunks.push(local, data);
+
+    const entry = new Uint8Array(46 + nameBytes.length);
+    const ev = new DataView(entry.buffer);
+    ev.setUint32(0, 0x02014b50, true);
+    ev.setUint16(4, 20, true);
+    ev.setUint16(6, 20, true);
+    ev.setUint16(8, 0x0800, true);
+    ev.setUint16(10, 0, true);
+    ev.setUint16(12, time, true);
+    ev.setUint16(14, date, true);
+    ev.setUint32(16, crc, true);
+    ev.setUint32(20, data.length, true);
+    ev.setUint32(24, data.length, true);
+    ev.setUint16(28, nameBytes.length, true);
+    ev.setUint32(42, offset, true);
+    entry.set(nameBytes, 46);
+    central.push(entry);
+    offset += local.length + data.length;
+  }
+  const centralSize = central.reduce((total, entry) => total + entry.length, 0);
+  const end = new Uint8Array(22);
+  const ev2 = new DataView(end.buffer);
+  ev2.setUint32(0, 0x06054b50, true);
+  ev2.setUint16(8, files.length, true);
+  ev2.setUint16(10, files.length, true);
+  ev2.setUint32(12, centralSize, true);
+  ev2.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, end], { type: "application/zip" });
+}
+
+function downloadBlob(name, blob) {
+  const anchor = document.createElement("a");
+  anchor.href = URL.createObjectURL(blob);
+  anchor.download = name;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 8000);
+}
+
+function field(id) { return document.getElementById(id).value.trim(); }
+
+document.getElementById("export-btn").addEventListener("click", async () => {
+  if (!state.poses.length) {
+    runStatus("Nothing to export yet - open or run a docking first.", true);
+    return;
+  }
+  const stem = (field("run-name") || defaultProjectName()).replace(/[^\w.-]+/g, "_");
+
+  /* a saved project exports its own files, so the zip imports back unchanged */
+  if (state.projectId) {
+    try {
+      const response = await fetch("/api/export?id=" + encodeURIComponent(state.projectId));
+      if (response.ok) {
+        downloadBlob(stem + "-results.zip", await response.blob());
+        runStatus("Exported " + state.poses.length + " poses to " + stem +
+          "-results.zip (drop it back on this page to reopen it).");
+        return;
+      }
+    } catch (err) {
+      /* fall back to the copy built below */
+    }
+  }
+  /* an imported zip is handed back exactly as it came in */
+  if (state.importedZip) {
+    downloadBlob(stem + "-results.zip", state.importedZip);
+    runStatus("Exported the imported result to " + stem + "-results.zip");
+    return;
+  }
+
+  const number = (value) => (value === null || value === undefined || Number.isNaN(Number(value)))
+    ? "" : Number(value).toFixed(3);
+  const engine = state.engineLabel ||
+    (document.getElementById("subtitle").textContent || "").trim() || "AutoDock Vina";
+  const centre = [field("run-cx"), field("run-cy"), field("run-cz")].map(Number);
+  const size = [field("run-sx"), field("run-sy"), field("run-sz")].map(Number);
+
+  const scores = ["mode,affinity_kcal_per_mol,rmsd_lower_bound_A,rmsd_upper_bound_A"];
+  state.poses.forEach((pose) => {
+    scores.push([pose.mode, number(pose.affinity), number(pose.rmsd_lb), number(pose.rmsd_ub)].join(","));
+  });
+
+  const summary = {
+    exported: new Date().toISOString(),
+    project: field("run-name") || null,
+    engine: engine,
+    engine_version: state.engineVersion || null,
+    receptor: state.receptorLabel || null,
+    ligand: state.ligandLabel || null,
+    box: { centre: centre, size: size },
+    poses: state.poses.length,
+    best_affinity: state.poses[0].affinity,
+    reference_rmsd: state.crystalRmsd,
+    scores: state.poses.map((pose) => ({
+      mode: pose.mode, affinity: pose.affinity, rmsd_lb: pose.rmsd_lb, rmsd_ub: pose.rmsd_ub,
+    })),
+  };
+
+  const boxText = [
+    "# docking box, " + engine + (state.engineVersion ? " " + state.engineVersion : ""),
+    "# centre (Angstrom)   size (Angstrom)",
+    "centre " + centre.join(" ") + "   size " + size.join(" "),
+    "",
+  ].join("\n");
+
+  const poseExt = state.poses[0].ext || "pdb";
+  const posesText = poseExt === "pdb" ? state.poses.map((pose, index) =>
+    "MODEL     " + String(index + 1).padStart(4) + "\n" +
+    String(pose.pdb || "").trim() + "\nENDMDL\n").join("") : state.poses[0].pdb;
+  const posesName = "poses." + poseExt;
+  const receptorName = "receptor." + (state.receptor?.ext || "pdb");
+
+  const note = [
+    "Docking result: " + stem,
+    "engine: " + engine + (state.engineVersion ? " " + state.engineVersion : ""),
+    "",
+    "scores.csv   affinity and RMSD of every pose (best first)",
+    posesName + "    the ligand coordinates",
+    "summary.json engine, box, input names and the best score",
+    "box.txt      the search box that was used",
+    receptorName + "    the receptor as it was shown",
+    "",
+  ].join("\n");
+
+  const files = [
+    { name: "scores.csv", text: scores.join("\n") + "\n" },
+    { name: posesName, text: posesText },
+    { name: "summary.json", text: JSON.stringify(summary, null, 2) + "\n" },
+    { name: "box.txt", text: boxText },
+    { name: "README.txt", text: note },
+  ];
+  if (state.receptor && state.receptor.text) {
+    files.push({ name: receptorName, text: state.receptor.text });
+  }
+  downloadBlob(stem + "-results.zip", zipFiles(files));
+  runStatus("Exported " + state.poses.length + " poses to " + stem + "-results.zip");
+});
+
+/* ---------------- import an exported result back ---------------- */
+
+function attachBase64File(inputId, labelId, name, encoded) {
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  const file = new File([bytes], name, { type: "chemical/x-pdbqt" });
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  const input = document.getElementById(inputId);
+  input.files = transfer.files;
+  showChosenFile(inputId, labelId);
+}
+
+async function importResultsFile(file) {
+  if (!file) return;
+  const revision = ++projectRevision;
+  showPanel("dock");
+  runStatus("Reading " + file.name + "...");
+  try {
+    const response = await fetch("/api/import_results", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file_b64: await readBase64(file), file_name: file.name }),
+    });
+    const data = await response.json();
+    if (revision !== projectRevision) return;
+    if (!data.ok) { runStatus(data.error || "Could not read that file.", true); return; }
+    await applyImportedResult(data, file);
+  } catch (err) {
+    runStatus(String(err), true);
+  }
+}
+
+async function applyImportedResult(data, file) {
+  const revision = ++projectRevision;
+  clearRunFiles();
+  const project = data.project || {};
+  state.receptor = { text: data.receptor_pdb, ext: data.receptor_ext || "pdb" };
+  state.receptorLabel = project.name || "imported";
+  state.poses = data.poses.map((pose) => ({ ...pose, ext: pose.ext || "pdb" }));
+  state.ligandLabel = project.name || "imported";
+  state.crystal = null;
+  state.crystalRmsd = null;
+  state.projectId = null;
+  state.importedZip = file || null;
+  state.engineLabel = project.engine_label || null;
+  state.engineVersion = project.engine_version || null;
+
+  dockTitle = (project.name || "imported result") + " (imported)";
+  document.getElementById("title").textContent = dockTitle;
+  setDockingSubtitle(state.engineLabel, state.engineVersion, project.created);
+  await setProtein(false);
+  if (revision !== projectRevision) return;
+  rebuildTable();
+  showPose(0);
+
+  applyProjectSettings(project);
+
+  const files = data.files || {};
+  if (files["receptor.pdbqt"]) {
+    attachBase64File("run-receptor", "receptor-file-name", "receptor.pdbqt", files["receptor.pdbqt"]);
+  }
+  if (files["ligand.pdbqt"]) {
+    attachBase64File("run-ligand", "ligand-file-name", "ligand.pdbqt", files["ligand.pdbqt"]);
+  }
+  runStatus("Imported " + (project.name || "the result") + ": " + state.poses.length +
+    " poses, best " + (state.poses[0].affinity === null || state.poses[0].affinity === undefined
+      ? "-" : state.poses[0].affinity.toFixed(2) + " kcal/mol") +
+    ". Export results gives the same zip back.");
+}
+
+document.getElementById("import-results").addEventListener("click", () => {
+  document.getElementById("import-results-file").click();
+});
+document.getElementById("import-results-file").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  if (file) importResultsFile(file);
+  event.target.value = "";
+});
+
+/* ---------------- dropping files on the page ---------------- */
+
+function wireDropZone(node, accept, handler) {
+  if (!node) return;
+  let depth = 0;
+  const clear = () => { depth = 0; node.classList.remove("drop-target"); };
+  node.addEventListener("dragenter", (event) => {
+    if (!event.dataTransfer) return;
+    event.preventDefault();
+    depth += 1;
+    node.classList.add("drop-target");
+  });
+  node.addEventListener("dragover", (event) => {
+    if (!event.dataTransfer) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  });
+  node.addEventListener("dragleave", () => { depth -= 1; if (depth <= 0) clear(); });
+  node.addEventListener("drop", (event) => {
+    if (!event.dataTransfer) return;
+    event.preventDefault();
+    clear();
+    const dropped = [...event.dataTransfer.files];
+    const file = dropped.find((item) => accept.test(item.name)) || dropped[0];
+    if (file) handler(file);
+  });
+}
+
+wireDropZone(document.getElementById("panel-dock"), /\.zip$/i, importResultsFile);
+
+/* ---------------- licences and quit ---------------- */
+
+const licencesDialog = document.getElementById("licences-dialog");
+document.getElementById("licences-btn").addEventListener("click", () => {
+  if (typeof licencesDialog.showModal === "function") licencesDialog.showModal();
+  else licencesDialog.setAttribute("open", "");
+});
+document.getElementById("licences-close").addEventListener("click", () => licencesDialog.close());
+
+document.getElementById("quit-btn").addEventListener("click", async () => {
+  const sure = window.confirm(
+    "Stop the local docking server?\n\nThe page stops working until you start it again " +
+    "(start.bat, start.sh or start.command).");
+  if (!sure) return;
+  try {
+    await fetch("/api/shutdown", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+  } catch (err) {
+    /* the server may close the connection before it answers */
+  }
+  const overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;inset:0;z-index:20;background:#f1f4f7;color:#16202b;" +
+    "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;" +
+    "font:14px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;text-align:center;padding:24px";
+  overlay.innerHTML = "<b style='font-size:16px'>The docking server has stopped.</b>" +
+    "<span style='color:#5a6976;font-size:12px'>You can close this tab. To use the tool again, " +
+    "start it with start.bat, start.sh or start.command.</span>" +
+    "<button class='mini' id='quit-close'>Close this tab</button>";
+  document.body.appendChild(overlay);
+  const close = document.getElementById("quit-close");
+  if (close) close.addEventListener("click", () => window.close());
+});
+
+/* ---------------- top-level tabs ---------------- */
+const tabButtons = [...document.querySelectorAll(".tab")];
+const tabPanels = {
+  dock: document.getElementById("panel-dock"),
+  build: document.getElementById("panel-build"),
+};
+let buildStage = null;
+
+function showPanel(name) {
+  tabButtons.forEach((button) => button.classList.toggle("active", button.dataset.panel === name));
+  Object.entries(tabPanels).forEach(([key, node]) => { node.hidden = key !== name; });
+  const toggle = document.getElementById("toggle-panels");
+  if (toggle) toggle.hidden = name !== "dock";
+  requestAnimationFrame(() => {
+    Object.values(stages).forEach((stage) => stage.handleResize());
+    if (buildStage) buildStage.handleResize();
+  });
+}
+tabButtons.forEach((button) => button.addEventListener("click", () => showPanel(button.dataset.panel)));
+
+// The structure builder needs the local server (RDKit runs in Python).
+if (!DATA.serverMode) {
+  const builderTab = document.querySelector('.tab[data-panel=build]');
+  if (builderTab) builderTab.hidden = true;
+  const editorRow = document.getElementById("editor-row");
+  if (editorRow) editorRow.hidden = true;
+} else {
+  // JSMe is only needed by the builder tab, so it is not a tag in <head>:
+  // a standalone result page then has no missing script to fetch.
+  const tag = document.createElement("script");
+  tag.src = "jsme/jsme.nocache.js";
+  document.head.appendChild(tag);
+}
+
+/* ---------------- docking engines ---------------- */
+const engineState = { current: "vina", engines: [] };
+
+async function loadEngines() {
+  if (!DATA.serverMode) return;
+  try {
+    const response = await fetch("/api/engines");
+    const data = await response.json();
+    engineState.engines = data.engines || [];
+    for (const engine of engineState.engines) {
+      const node = document.getElementById(engine.id + "-ver");
+      const input = document.querySelector(`input[name=engine][value=${engine.id}]`);
+      if (node) node.textContent = engine.available ? "v" + (engine.version || "?") : "not found";
+      if (node && !engine.available) node.classList.add("off");
+      if (input) {
+        input.disabled = !engine.available;
+        if (!engine.available) input.checked = false;
+      }
+    }
+    // Keep the engine that is already chosen; only fall back if it is missing.
+    const preferred = engineState.engines.find((engine) => engine.id === selectedEngine() && engine.available)
+      || engineState.engines.find((engine) => engine.available);
+    if (preferred) {
+      engineState.current = preferred.id;
+      const input = document.querySelector(`input[name=engine][value=${preferred.id}]`);
+      if (input) input.checked = true;
+    }
+    document.querySelectorAll("input[name=engine]").forEach((input) => {
+      input.addEventListener("change", () => { if (input.checked) engineState.current = input.value; });
+    });
+  } catch (err) {
+    /* keep the built-in default */
+  }
+}
+
+function selectedEngine() {
+  const chosen = document.querySelector("input[name=engine]:checked");
+  return chosen ? chosen.value : engineState.current;
+}
+
+function engineLabel(id) {
+  const found = engineState.engines.find((engine) => engine.id === id);
+  return found ? found.label : (id === "smina" ? "smina" : "AutoDock Vina");
+}
+
+/* ---------------- start up ---------------- */
+document.getElementById("title").textContent = DATA.title;
+const subtitleNode = document.getElementById("subtitle");
+subtitleNode.textContent = DATA.subtitle || "";
+subtitleNode.hidden = !DATA.subtitle;
+document.getElementById("ligand-sub").textContent = state.ligandLabel || "";
+
+setTimeout(() => {
+  Object.values(stages).forEach((stage) => stage.handleResize());
+  refresh(false);
+  prefillBox();
+  drawBox();
+  const nameField = document.getElementById("run-name");
+  if (nameField && !nameField.value) nameField.value = defaultProjectName();
+  if (DATA.serverMode) {
+    loadEngines();
+    refreshProjects();
+  }
+  document.getElementById("spin").checked = true;
+  Object.values(stages).forEach((stage) => stage.setSpin(true));
+}, 60);
+
+/* the structure builder opens first when the local server is there; a standalone
+   result page has no builder, so it opens on the docking views */
+showPanel(DATA.serverMode ? "build" : "dock");
+</script>
+<script>
+/* ---------------- structure builder (2D editor + RDKit) ---------------- */
+const buildState = { current: null, editor: "jsme", mol: "", lastCleared: null };
+const EXAMPLE_SMILES = "CC(=O)Oc1ccccc1C(=O)O";
+const STORE_KEY = "ligand-docking.builder.v1";
+let jsmeApplet = null;
+let exampleBuilt = false;
+let restoredFromStore = false;
+const storedState = readStore();
+
+/* ---------------- what was on screen last time ---------------- */
+
+function readStore() {
+  try {
+    const raw = window.localStorage.getItem(STORE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function saveStore() {
+  try {
+    const payload = {
+      savedAt: new Date().toISOString(),
+      editor: buildState.editor,
+      mol: buildState.mol || "",
+      built: buildState.current
+        ? {
+          sdf: buildState.current.sdf,
+          pdb: buildState.current.pdb,
+          smiles: buildState.current.smiles,
+          molblock_2d: buildState.current.molblock_2d,
+          properties: buildState.current.properties,
+          notes: buildState.current.notes,
+        }
+        : null,
+    };
+    window.localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+  } catch (err) {
+    /* a full or blocked storage must not break the builder */
+  }
+}
+
+function whenStoredTime() {
+  if (!storedState || !storedState.savedAt) return "";
+  const when = new Date(storedState.savedAt);
+  if (Number.isNaN(when.getTime())) return "";
+  return when.toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+}
+
+/* put back the drawing and the last 3D build when nothing newer is on screen */
+async function restoreStoredState() {
+  if (!storedState) return false;
+  const built = storedState.built;
+  if (built) showBuiltStructure(built, { intoEditor: false });
+  let mol = storedState.mol || "";
+  if (mol && storedState.editor === "ketcher") {
+    // they were drawing in Ketcher: open that editor again and put the drawing back
+    const radio = document.querySelector("input[name=editor2d][value=ketcher]");
+    if (radio) radio.checked = true;
+    await switchEditor("ketcher");
+    // if Ketcher could not start, switchEditor fell back to JSMe
+    await writeTo(activeEditor(), mol);
+    buildState.mol = mol;
+  } else {
+    if (mol && /V3000/.test(mol) && built && built.molblock_2d) {
+      // the drawing came from Ketcher, which writes V3000; JSMe reads V2000
+      mol = built.molblock_2d;
+    }
+    if (mol) {
+      await writeTo(activeEditor(), mol);
+      buildState.mol = mol;
+    }
+  }
+  if (!built && !mol) return false;
+  const when = whenStoredTime();
+  const what = mol ? "your drawing"
+    : (built && built.properties && built.properties.formula
+      ? "the last 3D structure (" + built.properties.formula + ")" : "your structure");
+  buildStatus("Picked up where you left off: " + what + (when ? ", saved " + when : "") + ".");
+  restoredFromStore = true;
+  saveStore();
+  return true;
+}
+
+window.jsmeOnLoad = function () {
+  try {
+    jsmeApplet = new JSApplet.JSME("jsme-container", "100%", "100%");
+    window.jsmeApplet = jsmeApplet;
+    if (!buildState.current) buildStatus("2D editor ready.");
+    restoreStoredState().catch(() => {});
+  } catch (err) {
+    buildStatus("The 2D editor could not start: " + err, true);
+  }
+};
+
+function jsmeApi() { return window.jsmeApplet || jsmeApplet; }
+
+function ketcherFrame() { return document.getElementById("ketcher-frame"); }
+
+function ketcherApi() {
+  const frame = ketcherFrame();
+  if (!frame || frame.hidden) return null;
+  const win = frame.contentWindow;
+  return (win && win.ketcher) ? win.ketcher : null;
+}
+
+function activeEditor() { return buildState.editor; }
+
+function whenJsmeReady(timeoutMs) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const tick = () => {
+      const app = jsmeApi();
+      if (app) { resolve(app); return; }
+      if (Date.now() - started > (timeoutMs || 15000)) { resolve(null); return; }
+      setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
+
+async function readFrom(kind) {
+  if (kind === "ketcher") {
+    const api = ketcherApi();
+    if (!api) return "";
+    try {
+      const mol = await api.getMolfile();
+      if (!mol || !mol.trim()) return "";
+      // an empty drawing still comes back as a molfile with zero atoms
+      const counts = mol.split("\n")[3] || "";
+      const atoms = parseInt(counts.slice(0, 3), 10);
+      if (Number.isFinite(atoms) && atoms === 0) return "";
+      return mol;
+    } catch (err) {
+      return "";
+    }
+  }
+  const app = await whenJsmeReady();
+  if (!app) return "";
+  try {
+    if (app.hasMolecule && !app.hasMolecule()) return "";
+    return app.molFile() || "";
+  } catch (err) {
+    return "";
+  }
+}
+
+async function writeTo(kind, molblock) {
+  if (!molblock) return;
+  if (kind === "ketcher") {
+    const api = ketcherApi();
+    if (!api) return;
+    try { await api.setMolecule(molblock); } catch (err) { /* keep what is drawn */ }
+    return;
+  }
+  const app = await whenJsmeReady();
+  if (!app) return;
+  try { app.readMolFile(molblock); } catch (err) { /* keep what is drawn */ }
+}
+
+async function editorMolfile() {
+  return readFrom(activeEditor());
+}
+
+async function loadIntoEditor(molblock) {
+  return writeTo(activeEditor(), molblock);
+}
+
+function whenKetcherReady(timeoutMs) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const tick = () => {
+      if (ketcherApi()) { resolve(true); return; }
+      if (Date.now() - started > (timeoutMs || 45000)) { resolve(false); return; }
+      setTimeout(tick, 200);
+    };
+    tick();
+  });
+}
+
+async function switchEditor(kind) {
+  if (kind === buildState.editor) return;
+  const carried = await readFrom(buildState.editor);
+  let carriedSmiles = "";
+  if (buildState.editor === "ketcher" && ketcherApi()) {
+    try { carriedSmiles = await ketcherApi().getSmiles(); } catch (err) { carriedSmiles = ""; }
+  }
+  const jsmeBox = document.getElementById("jsme-container");
+  const frame = ketcherFrame();
+  if (kind === "ketcher") {
+    jsmeBox.hidden = true;
+    frame.hidden = false;
+    if (!frame.getAttribute("src")) frame.setAttribute("src", "ketcher/index.html");
+    buildStatus("Loading Ketcher...");
+    const ready = await whenKetcherReady();
+    if (!ready) {
+      buildStatus("Ketcher did not start; staying on JSMe.", true);
+      frame.hidden = true;
+      jsmeBox.hidden = false;
+      const radio = document.querySelector("input[name=editor2d][value=jsme]");
+      if (radio) radio.checked = true;
+      return;
+    }
+    containIframeScroll(frame);
+    buildState.editor = "ketcher";
+    if (carried) await writeTo("ketcher", carried);
+    buildStatus("Ketcher is ready.");
+    buildState.mol = await editorMolfile();
+    saveStore();
+  } else {
+    frame.hidden = true;
+    jsmeBox.hidden = false;
+    buildState.editor = "jsme";
+    if (carried) await writeTo("jsme", carried);
+    const app = await whenJsmeReady();
+    if (app && carriedSmiles) {
+      // Ketcher writes aromatic bonds as MDL type 4, which JSMe cannot read:
+      // the ring comes out as question marks, so re-read it as SMILES.
+      let smiles = "";
+      try { smiles = app.smiles() || ""; } catch (err) { smiles = ""; }
+      if (smiles.includes("?")) {
+        try { app.readGenericMolecularInput(carriedSmiles); } catch (err) { /* keep it */ }
+      }
+    }
+    buildStatus("JSMe is ready.");
+    buildState.mol = await editorMolfile();
+    saveStore();
+  }
+}
+
+/* Scrolling inside Ketcher must not drag the 2D editor column with it: the
+   iframe gets its own overscroll-behaviour, so a wheel that reaches its end
+   stops there instead of scrolling the page behind it. */
+function containIframeScroll(frame) {
+  try {
+    const doc = frame.contentDocument;
+    if (!doc || !doc.head) return;
+    if (doc.getElementById("ld-overscroll")) return;
+    const style = doc.createElement("style");
+    style.id = "ld-overscroll";
+    style.textContent = "html, body, * { overscroll-behavior: contain; }";
+    doc.head.appendChild(style);
+  } catch (err) {
+    /* a cross-origin frame cannot be touched; nothing to do */
+  }
+}
+
+ketcherFrame().addEventListener("load", () => containIframeScroll(ketcherFrame()));
+
+document.querySelectorAll("input[name=editor2d]").forEach((input) => {
+  input.addEventListener("change", () => {
+    if (!input.checked) return;
+    switchEditor(input.value).then(async () => {
+      buildState.mol = await editorMolfile();
+      saveStore();
+    }).catch(() => {});
+  });
+});
+
+function ensureBuildStage() {
+  if (!buildStage) {
+    buildStage = new NGL.Stage("v-build", { backgroundColor: "white", tooltip: true });
+  }
+  buildStage.handleResize();
+  return buildStage;
+}
+
+function showBuiltStructure(result, options) {
+  const intoEditor = !options || options.intoEditor !== false;
+  buildState.current = result;
+  document.getElementById("build-sub").textContent = result.smiles;
+  if (intoEditor && result.molblock_2d) loadIntoEditor(result.molblock_2d);
+  ensureBuildStage().removeAllComponents();
+  const stage = ensureBuildStage();
+  const atomCount = (result.properties && result.properties.atoms) || 0;
+  const bulky = atomCount > 80;
+  stage.loadFile(new Blob([result.pdb], { type: "text/plain" }), { ext: "pdb" }).then((component) => {
+    component.addRepresentation("ball+stick", {
+      colorScheme: "element",
+      radiusScale: bulky ? 0.85 : 1.5,
+      aspectRatio: bulky ? 1.6 : 2.2,
+    });
+    component.autoView(0);
+    setTimeout(() => component.autoView(400), 300);
+  });
+
+  const props = result.properties || {};
+  const dash = (value) => (value === undefined || value === null || value === "") ? "" : value;
+  const rows = [
+    ["Formula", dash(props.formula)],
+    ["Molecular weight", props.mass ? props.mass + " Da" : ""],
+    ["Exact mass", props.exact_mass ? props.exact_mass + " Da" : ""],
+    ["Charge", dash(props.charge)],
+    ["Atoms", props.atoms !== undefined ? props.atoms + " (" + props.heavy_atoms + " heavy)" : ""],
+    ["Bonds", dash(props.bonds)],
+    ["Heteroatoms", dash(props.heteroatoms)],
+    ["Rotatable bonds", dash(props.rotatable)],
+    ["H-bond donors", dash(props.donors)],
+    ["H-bond acceptors", dash(props.acceptors)],
+    ["Rings", props.rings !== undefined
+      ? props.rings + " (" + (props.aromatic_rings || 0) + " aromatic, " +
+        (props.aliphatic_rings || 0) + " aliphatic)" : ""],
+    ["Heterocycles", dash(props.heterocycles)],
+    ["Stereocenters", props.stereocenters !== undefined
+      ? props.stereocenters + (props.unspecified_stereo ? " (" + props.unspecified_stereo +
+        " undefined)" : "") : ""],
+    ["logP", dash(props.logp)],
+    ["TPSA", props.tpsa ? props.tpsa + " Å²" : ""],
+    ["Molar refractivity", dash(props.molar_refractivity)],
+    ["Fraction C sp3", dash(props.fraction_csp3)],
+    ["QED", dash(props.qed)],
+    ["Lipinski violations", dash(props.lipinski_violations)],
+    ["InChIKey", dash(props.inchikey)],
+    ["SMILES", dash(props.smiles)],
+  ];
+  document.getElementById("props").innerHTML = rows
+    .filter((row) => row[1] !== undefined && row[1] !== null && row[1] !== "")
+    .map((row) => "<div><span>" + row[0] + "</span><span>" + String(row[1]) + "</span></div>")
+    .join("");
+  saveStore();
+}
+
+function buildStatus(text, bad) {
+  const node = document.getElementById("build-status");
+  node.textContent = text || "";
+  node.className = "run-status" + (bad ? " bad" : "");
+}
+
+async function postBuild(payload, label) {
+  buildStatus("Building " + label + " with RDKit...");
+  try {
+    const response = await fetch("/api/build3d", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!data.ok) { buildStatus(data.error || "RDKit could not build this structure.", true); return; }
+    showBuiltStructure(data);
+    buildState.mol = await editorMolfile();
+    saveStore();
+    const notes = (data.notes || []).join("; ");
+    buildStatus("3D structure ready (" + data.properties.formula + ")" + (notes ? " - " + notes : ""));
+  } catch (err) {
+    buildStatus(String(err), true);
+  }
+}
+
+document.getElementById("build-run").addEventListener("click", async () => {
+  const block = await editorMolfile();
+  if (!block) { buildStatus("Draw a molecule first (or import one below).", true); return; }
+  postBuild({ molblock: block }, "the drawing");
+});
+
+/* Clear keeps a copy of what was there, so a mis-click costs one more click. */
+document.getElementById("jsme-clear").addEventListener("click", async () => {
+  const before = await editorMolfile();
+  if (before) {
+    buildState.lastCleared = { mol: before, built: buildState.current };
+    document.getElementById("jsme-restore").hidden = false;
+  }
+  if (activeEditor() === "ketcher") {
+    const api = ketcherApi();
+    if (api) { try { await api.setMolecule(""); } catch (err) { /* nothing to clear */ } }
+  } else {
+    const app = jsmeApi();
+    if (app) {
+      try {
+        app.clear();
+        app.repaint();           // JSMe clears the model but keeps the drawing on screen
+      } catch (err) { /* nothing to clear */ }
+    }
+  }
+  // the 3D structure was built from that drawing, so it goes too
+  buildState.current = null;
+  if (buildStage) buildStage.removeAllComponents();
+  document.getElementById("build-sub").textContent = "";
+  document.getElementById("props").innerHTML =
+    "<span class='hint' style='grid-column:span 2;margin:0'>Nothing built yet.</span>";
+  buildState.mol = "";
+  saveStore();
+  buildStatus(before ? "Drawing cleared - Restore the drawing puts it back."
+    : "The editor was already empty.");
+});
+
+document.getElementById("jsme-restore").addEventListener("click", async () => {
+  if (!buildState.lastCleared) return;
+  const saved = buildState.lastCleared;
+  await writeTo(activeEditor(), saved.mol);
+  buildState.mol = saved.mol;
+  if (saved.built) showBuiltStructure(saved.built, { intoEditor: false });
+  buildState.lastCleared = null;
+  document.getElementById("jsme-restore").hidden = true;
+  saveStore();
+  buildStatus("The drawing is back" + (saved.built ? " with its 3D structure." : " - press Build 3D for the 3D structure."));
+});
+
+/* Keep the drawing safe while it is being drawn: the page reads it every couple
+   of seconds and stores it, so closing the window in the middle costs nothing. */
+let savedMol = storedState && storedState.mol ? storedState.mol : null;
+setInterval(async () => {
+  if (!DATA.serverMode) return;
+  try {
+    const mol = await editorMolfile();
+    if (mol === savedMol) return;
+    savedMol = mol;
+    buildState.mol = mol;
+    if (mol) {
+      buildState.lastCleared = null;
+      const restore = document.getElementById("jsme-restore");
+      if (restore) restore.hidden = true;
+    }
+    saveStore();
+  } catch (err) {
+    /* the editor is not ready yet */
+  }
+}, 2000);
+
+document.getElementById("text-example").addEventListener("click", () => {
+  document.getElementById("structure-text").value = EXAMPLE_SMILES;
+  postBuild({ text: EXAMPLE_SMILES, file_name: "example.txt" }, "the example (aspirin)");
+});
+
+document.getElementById("text-build").addEventListener("click", () => {
+  const text = document.getElementById("structure-text").value.trim();
+  if (!text) { buildStatus("Paste a SMILES, an InChI, a molblock or an SDF first.", true); return; }
+  postBuild({ text: text, file_name: "pasted.txt" }, "the pasted structure");
+});
+
+async function buildFromFile(file) {
+  if (!file) return;
+  postBuild({ file_b64: await readBase64(file), file_name: file.name }, file.name);
+}
+
+document.getElementById("struct-file").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  if (file) buildFromFile(file);
+});
+
+wireDropZone(document.getElementById("import-card"),
+  /\.(sdf|sd|mol|mdl|mol2|pdb|ent|smi|smiles|inchi|txt)$/i, buildFromFile);
+
+function downloadText(name, text) {
+  const anchor = document.createElement("a");
+  anchor.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  anchor.download = name;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 4000);
+}
+
+function builtName(extension) {
+  const props = (buildState.current && buildState.current.properties) || {};
+  const stem = (props.formula || "structure").replace(/[^A-Za-z0-9]/g, "");
+  return stem + "." + extension;
+}
+
+document.getElementById("build-sdf").addEventListener("click", () => {
+  if (!buildState.current) { buildStatus("Build a 3D structure first.", true); return; }
+  downloadText(builtName("sdf"), buildState.current.sdf);
+});
+document.getElementById("build-pdb").addEventListener("click", () => {
+  if (!buildState.current) { buildStatus("Build a 3D structure first.", true); return; }
+  downloadText(builtName("pdb"), buildState.current.pdb);
+});
+document.getElementById("build-smiles-btn").addEventListener("click", async () => {
+  if (!buildState.current) { buildStatus("Build a 3D structure first.", true); return; }
+  try {
+    await navigator.clipboard.writeText(buildState.current.smiles);
+    buildStatus("SMILES copied: " + buildState.current.smiles);
+  } catch (err) {
+    downloadText(builtName("smi"), buildState.current.smiles + "\n");
+    buildStatus("Clipboard blocked, saved the SMILES as a file instead.");
+  }
+});
+
+let builderLigand = null;
+
+document.getElementById("build-to-dock").addEventListener("click", () => {
+  if (!buildState.current) { buildStatus("Build a 3D structure first.", true); return; }
+  ++projectRevision;
+  document.getElementById("run-ligand").value = "";
+  builderLigand = {
+    name: builtName("sdf"),
+    b64: btoa(unescape(encodeURIComponent(buildState.current.sdf))),
+    pdb: buildState.current.pdb,
+    smiles: buildState.current.smiles,
+  };
+  document.getElementById("ligand-file-name").textContent = builderLigand.name;
+  resetComplex("Ligand from the structure builder (" + buildState.current.smiles +
+    ") - run a docking to fill the complex.");
+  if (ligandLone) { stages.ligand.removeComponent(ligandLone); ligandLone = null; }
+  const revision = poseRevision;
+  load(stages.ligand, buildState.current.pdb, "pdb").then((component) => {
+    if (revision !== poseRevision) { stages.ligand.removeComponent(component); return; }
+    component.addRepresentation("ball+stick", { colorScheme: "element", radiusScale: 1.6, aspectRatio: 2.2 });
+    ligandLone = component;
+    component.autoView(400);
+  });
+  document.getElementById("ligand-sub").textContent = "builder ligand (not docked yet)";
+  const nameField = document.getElementById("run-name");
+  if (nameField && !nameField.value) nameField.value = defaultProjectName();
+  showPanel("dock");
+  runStatus("Using the builder ligand (" + buildState.current.smiles + "). Pick a receptor and press Run docking.");
+});
+
+// RDKit is imported in the background as soon as the page opens, so the first
+// build does not pay for the import.
+if (DATA.serverMode) {
+  fetch("/api/warmup", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+    .then((response) => response.json())
+    .then((data) => {
+      if (data && data.ok) {
+        const version = (data.rdkit && data.rdkit.rdkit) || "";
+        if (!restoredFromStore) {
+          buildStatus("RDKit ready" + (version ? " (v" + version + ")" : "") + " - draw or import a molecule.");
+        }
+        // first visit only: open on the example from the import box. Somebody who
+        // has been here before gets their own drawing back instead.
+        if (!exampleBuilt && !storedState) {
+          exampleBuilt = true;
+          postBuild({ text: EXAMPLE_SMILES, file_name: "example.txt" }, "the example molecule");
+        }
+      }
+    })
+    .catch(() => {});
+}
+
+</script>
+</body>
+</html>
