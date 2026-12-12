@@ -77,7 +77,9 @@ imported on 3.8), so run that command from the repository root.
 
 ## Use
 
-**Open an example.** In *Docking → Projects → Examples*, select **1IEP** or
+**Open an example.** The default launcher loads **1IEP** into *Docking → Setup*
+and shows the local paths of the receptor and ligand. Use `--empty` for a
+blank Docking tab. In *Docking → Projects → Examples*, select **1IEP** or
 **1S63** to see the bundled results. Each opens with its own structures,
 scores and box settings. The examples are read-only. Your projects appear
 separately under *Saved runs*.
@@ -88,6 +90,12 @@ Press *Build 3D* to see the structure and its properties. Use *Save SDF*,
 *Save PDB* or *Copy SMILES* to export it. *Send to docking* opens the other tab
 with this structure selected. *Clear the drawing* keeps a copy that *Restore
 the drawing* puts back.
+
+Choose *Edit ligand in Structure builder* in Setup, or drop a ligand `.pdbqt`
+on the Import card. The editor opens the first model. Embedded SMILES and
+atom mappings let it recover the chemical structure and coordinates. If
+those records are missing, check the inferred bonds, charges and stereochemistry
+against the original molecule. Use the source SDF when available.
 
 **Inspect the 3D structure.** Drag to rotate the preview or scroll to zoom.
 The *Spin* checkbox beside *3D structure* controls automatic rotation in this
@@ -106,9 +114,19 @@ Click the expand icon in a view to focus on it. Press Esc to restore the three
 views. *Hide panels* frees the sidebar space for the viewer. On narrow screens,
 scroll below the views for the score table and controls.
 
-**Keep the result.** *Export results* saves a ZIP. Results saved by the server
-include both input files. To reopen a ZIP, use *Projects → Import results* or
-drop it on the Docking tab. *Quit* stops the local server.
+**Keep the result.** *Export results* downloads one ZIP containing all poses,
+regardless of the selected row. The `cif/` directory contains mmCIF coordinates.
+
+| File | Contents |
+| --- | --- |
+| `receptor.cif` and `ligand.cif` | The receptor and original input ligand, when available |
+| `poses/pose_001.cif`, ... | One ligand pose per row in the score table |
+| `complexes/complex_001.cif`, ... | The receptor and the matching pose in the same coordinate frame |
+
+The CIFs describe coordinates. Keep the original PDBQT files for docking-specific
+atom types and charges. Saved projects also include these files, scores and settings.
+To reopen a ZIP, use *Projects → Import results* or drop it on the Docking tab.
+Exporting an older ZIP generates the CIF copies too. *Quit* stops the local server.
 
 From the command line:
 

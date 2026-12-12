@@ -110,7 +110,7 @@
   .controls input { margin:0; }
   .controls .sub { margin-left:auto; }
   .project-item span,.picked { min-width:0; overflow-wrap:anywhere; }
-  .run-files .picked { display:block; color:var(--accent); }
+  .run-files .picked { display:block; user-select:text; line-height:1.4; margin-top:4px; font-size:12px; color:var(--accent); }
   .run-files input[type=file],#struct-file { max-width:100%; width:100%; }
   ::file-selector-button { border:1px solid var(--line); border-radius:5px; background:#f5fafb;
     color:var(--accent); font-weight:600; padding:5px 8px; margin-right:8px; cursor:pointer; }
@@ -310,7 +310,7 @@
   </div>
   <aside class="side" id="bottom">
     <div class="card">
-      <h3>Docking modes <button class="mini" id="export-btn">Export results</button></h3>
+      <h3>Docking modes <button class="mini" id="export-btn" title="Download a ZIP with all poses and complexes in mmCIF format">Export results</button></h3>
       <div class="table-scroll">
         <table>
           <thead>
@@ -354,6 +354,7 @@
           <input type="file" id="run-ligand" accept=".pdbqt,.sdf,.mol,.mol2,.smi,.smiles,.pdb">
           <span class="picked" id="ligand-file-name"></span>
         </label>
+        <button class="mini" id="edit-ligand" type="button">Edit ligand in Structure builder</button>
       </div>
       <div class="run-grid">
         <span class="lbl" title="centre of the search box in Angstrom">centre</span>
@@ -417,8 +418,8 @@
           <button class="mini" id="text-build">Load this structure</button>
           <button class="mini" id="text-example">Example</button>
         </div>
-        <label class="lbl" style="margin-top:10px">Choose or drop a structure file
-          <input type="file" id="struct-file" accept=".sdf,.sd,.mol,.mdl,.mol2,.pdb,.ent,.smi,.smiles,.inchi,.txt">
+        <label class="lbl" style="margin-top:10px">Choose or drop a structure file (including ligand PDBQT)
+          <input type="file" id="struct-file" accept=".pdbqt,.sdf,.sd,.mol,.mdl,.mol2,.pdb,.ent,.smi,.smiles,.inchi,.txt">
         </label>
       </div>
     </div>
@@ -489,7 +490,7 @@ const state = {
   crystalRmsd: DATA.crystalRmsd,
   engineLabel: null,
   engineVersion: null,
-  projectId: null,
+  projectId: DATA.initialProject?.id || null,
   importedZip: null,
 };
 
@@ -616,12 +617,12 @@ function readFile(file) {
   });
 }
 
-function showChosenFile(inputId, labelId) {
+function showChosenFile(inputId, labelId, path) {
   const input = document.getElementById(inputId);
   const label = document.getElementById(labelId);
   if (!label) return;
   const file = input && input.files && input.files[0];
-  label.textContent = file ? file.name : "";
+  label.textContent = file ? (path || file.name) : "";
 }
 
 document.getElementById("run-receptor").addEventListener("change", async (event) => {
@@ -998,7 +999,7 @@ async function refreshProjects() {
   }
 }
 
-async function attachProjectFile(inputId, labelId, projectId, name, revision) {
+async function attachProjectFile(inputId, labelId, projectId, name, revision, paths) {
   const input = document.getElementById(inputId);
   const response = await fetch("/api/project_file?id=" + encodeURIComponent(projectId) +
     "&name=" + encodeURIComponent(name));
@@ -1014,7 +1015,7 @@ async function attachProjectFile(inputId, labelId, projectId, name, revision) {
   const transfer = new DataTransfer();
   transfer.items.add(file);
   input.files = transfer.files;
-  showChosenFile(inputId, labelId);
+  showChosenFile(inputId, labelId, paths?.[name]);
   return true;
 }
 
@@ -1075,14 +1076,20 @@ async function loadProject(projectId) {
   showPose(0);
   applyProjectSettings(data.project);
 
-  /* put the project's own structures back into the Run panel, ready to re-run */
-  const receptorOk = await attachProjectFile("run-receptor", "receptor-file-name", data.project.id, "receptor.pdbqt", revision);
-  if (revision !== projectRevision) return;
-  const ligandOk = await attachProjectFile("run-ligand", "ligand-file-name", data.project.id, "ligand.pdbqt", revision);
-  if (revision !== projectRevision) return;
-  selectCard("run");
-  const opened = "Opened project " + data.project.name + " (" + state.engineLabel + ").";
-  runStatus(opened + (receptorOk && ligandOk ? " Input files loaded." : " Some input files are missing."));
+  await populateInputs(data.project, data.paths, revision);
+}
+
+async function populateInputs(project, paths, revision) {
+  try {
+    const loaded = await Promise.all(["receptor", "ligand"].map(role =>
+      attachProjectFile("run-" + role, role + "-file-name", project.id, role + ".pdbqt", revision, paths)));
+    if (revision !== projectRevision) return;
+    selectCard("run");
+    runStatus("Opened project " + project.name + ". " +
+      (loaded.every(Boolean) ? "Input files loaded." : "Some input files are missing."));
+  } catch (error) {
+    if (revision === projectRevision) runStatus("Could not load input files. " + error.message, true);
+  }
 }
 
 function runStatus(text, bad) {
@@ -1277,6 +1284,26 @@ function downloadBlob(name, blob) {
 
 function field(id) { return document.getElementById(id).value.trim(); }
 
+async function downloadResults(stem, archive) {
+  const revision = projectRevision;
+  try {
+    if (DATA.serverMode) {
+      const response = archive ? await fetch("/api/export_results", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ file_b64: await readBase64(archive) }),
+      }) : await fetch("/api/export?id=" + encodeURIComponent(state.projectId));
+      if (!response.ok) throw new Error((await response.json()).error || "ZIP export failed.");
+      archive = await response.blob();
+    }
+    if (revision !== projectRevision) return;
+    downloadBlob(stem + "-results.zip", archive);
+    runStatus(DATA.cifError ? "Exported original results without CIF. " + DATA.cifError :
+      "Exported " + state.poses.length + " poses with CIF files to " + stem + "-results.zip", !!DATA.cifError);
+  } catch (error) {
+    if (revision === projectRevision) runStatus("Export failed. " + error.message, true);
+  }
+}
+
 document.getElementById("export-btn").addEventListener("click", async () => {
   if (!state.poses.length) {
     runStatus("Nothing to export yet - open or run a docking first.", true);
@@ -1284,25 +1311,8 @@ document.getElementById("export-btn").addEventListener("click", async () => {
   }
   const stem = (field("run-name") || defaultProjectName()).replace(/[^\w.-]+/g, "_");
 
-  /* a saved project exports its own files, so the zip imports back unchanged */
-  if (state.projectId) {
-    try {
-      const response = await fetch("/api/export?id=" + encodeURIComponent(state.projectId));
-      if (response.ok) {
-        downloadBlob(stem + "-results.zip", await response.blob());
-        runStatus("Exported " + state.poses.length + " poses to " + stem +
-          "-results.zip (drop it back on this page to reopen it).");
-        return;
-      }
-    } catch (err) {
-      /* fall back to the copy built below */
-    }
-  }
-  /* an imported zip is handed back exactly as it came in */
-  if (state.importedZip) {
-    downloadBlob(stem + "-results.zip", state.importedZip);
-    runStatus("Exported the imported result to " + stem + "-results.zip");
-    return;
+  if (state.projectId || state.importedZip) {
+    return downloadResults(stem, state.importedZip);
   }
 
   const number = (value) => (value === null || value === undefined || Number.isNaN(Number(value)))
@@ -1369,8 +1379,8 @@ document.getElementById("export-btn").addEventListener("click", async () => {
   if (state.receptor && state.receptor.text) {
     files.push({ name: receptorName, text: state.receptor.text });
   }
-  downloadBlob(stem + "-results.zip", zipFiles(files));
-  runStatus("Exported " + state.poses.length + " poses to " + stem + "-results.zip");
+  if (!DATA.serverMode && DATA.cifFiles) files.push(...DATA.cifFiles);
+  return downloadResults(stem, zipFiles(files));
 });
 
 /* ---------------- import an exported result back ---------------- */
@@ -1443,7 +1453,7 @@ async function applyImportedResult(data, file) {
   runStatus("Imported " + (project.name || "the result") + ": " + state.poses.length +
     " poses, best " + (state.poses[0].affinity === null || state.poses[0].affinity === undefined
       ? "-" : state.poses[0].affinity.toFixed(2) + " kcal/mol") +
-    ". Export results gives the same zip back.");
+    ". Export results includes all available poses in CIF format.");
 }
 
 document.getElementById("import-results").addEventListener("click", () => {
@@ -1617,6 +1627,10 @@ setTimeout(() => {
   if (DATA.serverMode) {
     loadEngines();
     refreshProjects();
+    if (DATA.initialProject && projectRevision === 0) {
+      applyProjectSettings(DATA.initialProject);
+      populateInputs(DATA.initialProject, DATA.initialProject.paths, projectRevision);
+    }
   }
   document.getElementById("spin").checked = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   Object.values(stages).forEach((stage) => stage.setSpin(document.getElementById("spin").checked));
@@ -2006,7 +2020,9 @@ function buildStatus(text, bad) {
   node.className = "run-status" + (bad ? " bad" : "");
 }
 
+let requestRevision = 0;
 async function postBuild(payload, label) {
+  const revision = ++requestRevision;
   buildStatus("Building " + label + " with RDKit...");
   try {
     const response = await fetch("/api/build3d", {
@@ -2015,14 +2031,19 @@ async function postBuild(payload, label) {
       body: JSON.stringify(payload),
     });
     const data = await response.json();
+    if (revision !== requestRevision) return;
     if (!data.ok) { buildStatus(data.error || "RDKit could not build this structure.", true); return; }
-    showBuiltStructure(data);
-    buildState.mol = await editorMolfile();
+    showBuiltStructure(data, { intoEditor: false });
+    await loadIntoEditor(data.molblock_2d);
+    if (revision !== requestRevision) return;
+    const mol = await editorMolfile();
+    if (revision !== requestRevision) return;
+    buildState.mol = mol;
     saveStore();
     const notes = (data.notes || []).join("; ");
     buildStatus("3D structure ready (" + data.properties.formula + ")" + (notes ? " - " + notes : ""));
   } catch (err) {
-    buildStatus(String(err), true);
+    if (revision === requestRevision) buildStatus(String(err), true);
   }
 }
 
@@ -2111,8 +2132,16 @@ document.getElementById("text-build").addEventListener("click", () => {
 
 async function buildFromFile(file) {
   if (!file) return;
-  postBuild({ file_b64: await readBase64(file), file_name: file.name }, file.name);
+  await postBuild({ file_b64: await readBase64(file), file_name: file.name }, file.name);
 }
+
+document.getElementById("edit-ligand").addEventListener("click", async () => {
+  const file = document.getElementById("run-ligand").files[0];
+  if (!file && !builderLigand) { runStatus("Choose a ligand first.", true); return; }
+  showPanel("build");
+  if (file) await buildFromFile(file);
+  else await postBuild({file_b64: builderLigand.b64, file_name: builderLigand.name}, builderLigand.name);
+});
 
 document.getElementById("struct-file").addEventListener("change", (event) => {
   const file = event.target.files[0];
@@ -2120,7 +2149,7 @@ document.getElementById("struct-file").addEventListener("change", (event) => {
 });
 
 wireDropZone(document.getElementById("import-card"),
-  /\.(sdf|sd|mol|mdl|mol2|pdb|ent|smi|smiles|inchi|txt)$/i, buildFromFile);
+  /\.(sdf|sd|mol|mdl|mol2|pdbqt|pdb|ent|smi|smiles|inchi|txt)$/i, buildFromFile);
 
 function downloadText(name, text) {
   const anchor = document.createElement("a");
@@ -2185,7 +2214,9 @@ document.getElementById("build-to-dock").addEventListener("click", () => {
   if (nameField && !nameField.value) nameField.value = defaultProjectName();
   selectCard("run");
   showPanel("dock");
-  runStatus("Using the builder ligand (" + buildState.current.smiles + "). Pick a receptor and press Run docking.");
+  const ready = document.getElementById("run-receptor").files.length > 0;
+  runStatus("Using the builder ligand (" + buildState.current.smiles + "). " +
+    (ready ? "Review the receptor and box settings." : "Choose a receptor."));
 });
 
 // RDKit is imported in the background as soon as the page opens, so the first
@@ -2196,12 +2227,12 @@ if (DATA.serverMode) {
     .then((data) => {
       if (data && data.ok) {
         const version = (data.rdkit && data.rdkit.rdkit) || "";
-        if (!restoredFromStore) {
+        if (!restoredFromStore && !requestRevision) {
           buildStatus("RDKit ready" + (version ? " (v" + version + ")" : "") + " - draw or import a molecule.");
         }
         // first visit only: open on the example from the import box. Somebody who
         // has been here before gets their own drawing back instead.
-        if (!exampleBuilt && !storedState) {
+        if (!exampleBuilt && !storedState && !requestRevision) {
           exampleBuilt = true;
           postBuild({ text: EXAMPLE_SMILES, file_name: "example.txt" }, "the example molecule");
         }

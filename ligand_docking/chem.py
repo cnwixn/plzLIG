@@ -97,13 +97,49 @@ def molecule_from_mol2(text: str):
     raise ChemError("That mol2 file could not be read as a small molecule.")
 
 
-def molecule_from_text(text: str, filename: str = ""):
-    """Read SMILES, molblock, SDF, MOL, MOL2 or PDB content."""
+def _from_pdbqt(text, notes):
+    from .pdbqt import pdbqt_to_pdb
+
+    first, end, remaining = text.partition("ENDMDL")
+    if end and remaining.strip():
+        notes.append("Only the first PDBQT model was opened.")
+    atoms = [line for line in first.splitlines() if line.startswith(("ATOM", "HETATM"))]
+    if not atoms or (len(atoms) > 1 and "ROOT" not in first and "REMARK SMILES" not in first
+                     and len({line[21:27] for line in atoms}) > 1):
+        raise ChemError("Choose a ligand PDBQT with coordinates, or use an SDF file.")
+    smiles = re.findall(r"(?m)^REMARK SMILES (?!IDX\b)(\S+)", first)
+    if len(smiles) > 1:
+        raise ChemError("Choose a single ligand for editing.")
+    if smiles:
+        try:
+            from meeko import PDBQTMolecule, RDKitMolCreate
+            source = PDBQTMolecule(first + end + "\n", skip_typing=True)
+            molecules = RDKitMolCreate.from_pdbqt_mol(source)
+            if len(molecules) == 1 and molecules[0] is not None:
+                return molecules[0]
+        except Exception:
+            # Older writers may omit the SMILES-to-coordinate mapping.
+            pass
+        notes.append("Read the embedded SMILES. Coordinates were rebuilt.")
+        return molecule_from_smiles(smiles[0])
+    Chem, _, _, _ = _rdkit()
+    mol = Chem.MolFromPDBBlock(pdbqt_to_pdb(first), removeHs=False, sanitize=True)
+    if mol is None or not mol.GetNumAtoms():
+        raise ChemError("Could not recover the ligand from this PDBQT. Try SDF or SMILES.")
+    notes.append("No embedded SMILES. Check inferred bonds, charges and stereochemistry before editing.")
+    return mol
+
+
+def molecule_from_text(text: str, filename: str = "", notes=None):
+    """Read SMILES, molblock, SDF, MOL, MOL2, PDBQT or PDB content."""
     Chem, _, _, _ = _rdkit()
     lower = (filename or "").lower()
     stripped = (text or "").strip()
     if not stripped:
         raise ChemError("The file is empty.")
+
+    if lower.endswith(".pdbqt") or re.search(r"(?m)^ROOT\s*$", stripped):
+        return _from_pdbqt(text, notes if notes is not None else [])
 
     if lower.endswith((".smi", ".smiles")):
         return molecule_from_smiles(stripped.splitlines()[0])
@@ -384,7 +420,7 @@ def build(
         mol = molecule_from_smiles(smiles)
         source = "SMILES"
     elif text is not None:
-        mol = molecule_from_text(text, filename)
+        mol = molecule_from_text(text, filename, notes)
         source = filename or "text"
     else:
         raise ChemError("Give a SMILES string, a drawing or a structure file.")

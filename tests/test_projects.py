@@ -7,7 +7,9 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from ligand_docking import cli, prep, report, serve
+import gemmi
+
+from ligand_docking import chem, cli, prep, report, serve
 from ligand_docking.pdbqt import parse_vina_out
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "1iep"
@@ -36,9 +38,33 @@ class ProjectTests(unittest.TestCase):
             self.assertTrue(project["example"])
             self.assertEqual(len(project["center"]), 3)
             loaded = self.handler._load_project(key)
+            for name, path in loaded["paths"].items():
+                self.assertEqual(Path(path), self.handler._project_file(key, name))
             self.assertEqual(len(loaded["poses"]), len(project["poses"]))
             self.assertTrue(loaded["receptor_pdb"])
             with zipfile.ZipFile(io.BytesIO(self.handler._export_zip(key))) as archive:
+                def read_cif(name):
+                    data = gemmi.cif.read_string(archive.read("cif/" + name + ".cif").decode())
+                    return gemmi.make_structure_from_block(data.sole_block())[0]
+
+                self.assertNotIn(b'"paths"', archive.read("project.json"))
+                protein = read_cif("receptor")
+                self.assertEqual(protein.count_atom_sites(),
+                                 gemmi.read_pdb_string(loaded["receptor_pdb"])[0].count_atom_sites())
+                self.assertGreater(read_cif("ligand").count_atom_sites(), 0)
+                count = len(loaded["poses"])
+                self.assertEqual(sum(n.endswith(".cif") for n in archive.namelist()), 2 + count * 2)
+                for i, pose in enumerate(loaded["poses"], 1):
+                    ligand = read_cif(f"poses/pose_{i:03d}")
+                    complex_model = read_cif(f"complexes/complex_{i:03d}")
+                    self.assertEqual(complex_model.count_atom_sites(),
+                                     protein.count_atom_sites() + ligand.count_atom_sites())
+                    expected = gemmi.read_pdb_string(pose["pdb"])[0]
+                    self.assertEqual(expected.count_atom_sites(), ligand.count_atom_sites())
+                    for original, copy, bound in zip(expected.all(), ligand.all(), complex_model[-1][0]):
+                        self.assertLess(original.atom.pos.dist(copy.atom.pos), 0.0001)
+                        self.assertLess(original.atom.pos.dist(bound.pos), 0.0001)
+                        self.assertEqual(original.atom.element, copy.atom.element)
                 self.assertEqual(archive.read("poses.pdbqt"),
                                  self.handler._project_file(key, "poses.pdbqt").read_bytes())
                 restored = self.handler._results_from_zip(archive)
@@ -50,29 +76,53 @@ class ProjectTests(unittest.TestCase):
         (self.root / "1iep").mkdir()
         self.assertEqual(list(serve._example_projects(self.root)), [])
 
+    def test_builder_reads_pdbqt(self):
+        for folder, count in (("1iep", 37), ("1s63", 29)):
+            path = EXAMPLE.parent / folder / "ligand.pdbqt"
+            result = chem.build(text=path.read_text(), filename=path.name)
+            self.assertEqual(result["properties"]["heavy_atoms"], count)
+            self.assertIn("M  END", result["molblock_2d"])
+        text = (EXAMPLE / "vina_out.pdbqt").read_text()
+        notes = []
+        chem.molecule_from_text(text, "poses.pdbqt", notes)
+        self.assertIn("first", notes[0])
+        atom = next(line for line in text.splitlines() if line.startswith("ATOM"))
+        notes = []
+        chem.molecule_from_text(atom, "legacy.pdbqt", notes)
+        self.assertIn("Check inferred", notes[0])
+        with self.assertRaises(chem.ChemError):
+            chem.molecule_from_text("bad", "empty.pdbqt")
+
     def test_project_round_trip_with_identical_filenames(self):
+        receptor_data = (EXAMPLE / "receptor.pdbqt").read_bytes()
+        ligand_data = (EXAMPLE / "ligand.pdbqt").read_bytes()
+
         def fake(engine, receptor, ligand, output, **kwargs):
-            self.assertEqual(receptor.read_bytes(), b"receptor")
-            self.assertEqual(ligand.read_bytes(), b"ligand")
+            self.assertEqual(receptor.read_bytes(), receptor_data)
+            self.assertEqual(ligand.read_bytes(), ligand_data)
             output.write_bytes((EXAMPLE / "vina_out.pdbqt").read_bytes())
             return {"poses": parse_vina_out(output.read_text()), "log": ""}
 
         with patch.object(serve, "run_dock", fake):
             result = self.handler._dock(dict(
                 receptor_name="out.pdbqt", ligand_name="out.pdbqt",
-                receptor_b64=encoded(b"receptor"), ligand_b64=encoded(b"ligand"),
+                receptor_b64=encoded(receptor_data), ligand_b64=encoded(ligand_data),
                 center=[0, 0, 0], size=[1, 1, 1]))
         key = result["project"]["id"]
         self.assertFalse(list(self.handler.work_root.iterdir()))
         self.assertEqual(self.handler._load_project(key)["poses"], result["poses"])
-        self.assertEqual(self.handler._project_file(key, "ligand.pdbqt").read_bytes(), b"ligand")
+        self.assertEqual(self.handler._project_file(key, "ligand.pdbqt").read_bytes(), ligand_data)
         for bad in ("", key[:8], key[:-1]):
             with self.assertRaises((ValueError, FileNotFoundError)):
                 self.handler._project_file(bad, "ligand.pdbqt")
         archive = self.handler._export_zip(key)
         data = self.handler._handle_import_results({"file_b64": encoded(archive)})
         self.assertEqual(data["project"]["poses"], result["project"]["poses"])
-        self.assertEqual(data["files"]["receptor.pdbqt"], encoded(b"receptor"))
+        self.assertEqual(data["files"]["receptor.pdbqt"], encoded(receptor_data))
+        again = self.handler._handle_export_results({"file_b64": encoded(archive)})
+        with zipfile.ZipFile(io.BytesIO(again)) as result_zip:
+            self.assertEqual(result_zip.namelist().count("cif/receptor.cif"), 1)
+            self.assertEqual(self.handler._results_from_zip(result_zip), data)
 
     def test_corrupt_project_does_not_break_listing(self):
         for i, content in enumerate((b"[]", b"{}", b"\xff", b"{")):

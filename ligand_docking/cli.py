@@ -185,6 +185,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
                 crystal=args.crystal,
                 server_mode=True,
             )
+            examples = Path(__file__).resolve().parents[1] / "examples"
+            for code in ("1iep", "1s63"):
+                folder = examples / code
+                if (Path(args.receptor).resolve() == folder / "receptor.pdbqt"
+                        and Path(args.poses).resolve() == folder / "vina_out.pdbqt"):
+                    page["initialExample"] = "example-" + code
         elif args.receptor or args.poses or args.crystal:
             raise ValueError("Supply both --receptor and --poses, or omit all structure files.")
         else:

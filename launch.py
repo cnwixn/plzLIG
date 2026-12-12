@@ -34,7 +34,7 @@ MARKER = VENV_DIR / ".deps-installed"
 MIN_PYTHON = (3, 8)
 
 EXAMPLE = {
-    "receptor": HERE / "examples" / "1iep" / "receptor.pdb",
+    "receptor": HERE / "examples" / "1iep" / "receptor.pdbqt",
     "poses": HERE / "examples" / "1iep" / "vina_out.pdbqt",
     "crystal": HERE / "examples" / "1iep" / "ligand.pdbqt",
 }

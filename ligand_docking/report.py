@@ -133,6 +133,13 @@ def build_viewer(
         receptor, poses, title=title, subtitle=subtitle, crystal=crystal,
         receptor_label=receptor_label,
     )
+    from .cif_export import cif_files
+    try:
+        payload["cifFiles"] = [{"name": name, "text": text} for name, text in
+                               cif_files(payload["receptor"], payload["poses"])]
+    except (ImportError, RuntimeError, ValueError) as exc:
+        # Standalone viewing remains available in lightweight installations.
+        payload["cifError"] = str(exc)
 
     target = Path(out_html).expanduser().resolve()
     target.parent.mkdir(parents=True, exist_ok=True)

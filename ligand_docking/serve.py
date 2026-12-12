@@ -15,6 +15,7 @@ import io
 import json
 import math
 import os
+import re
 import shutil
 import threading
 import time
@@ -42,6 +43,7 @@ from .report import ASSETS, render_html
 
 LOCK = threading.Lock()
 VIEWER_FORMATS = ("pdb", "cif", "sdf", "mol2")
+DERIVED_CIF = re.compile(r"cif/(?:receptor|ligand|poses/pose_\d+|complexes/complex_\d+)\.cif")
 
 _CONTENT_TYPES = {
     ".js": "application/javascript; charset=utf-8",
@@ -266,6 +268,7 @@ class DockingHandler(BaseHTTPRequestHandler):
             "/api/warmup": self._handle_warmup,
             "/api/shutdown": self._handle_shutdown,
             "/api/import_results": self._handle_import_results,
+            "/api/export_results": self._handle_export_results,
         }
         handler = handlers.get(route)
         if handler is None:
@@ -294,7 +297,10 @@ class DockingHandler(BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001
             self._json(500, {"ok": False, "error": f"{type(exc).__name__}: {exc}"})
             return
-        self._json(200, result)
+        if isinstance(result, bytes):
+            self._send(200, result, "application/zip")
+        else:
+            self._json(200, result)
 
     # ------------------------------------------------------------------- logic
     def _handle_dock(self, body: dict) -> dict:
@@ -361,12 +367,15 @@ class DockingHandler(BaseHTTPRequestHandler):
             "project.json  everything this run recorded (engine, box, scores)",
             "receptor.pdbqt, ligand.pdbqt, poses.pdbqt  the inputs and the output",
             "scores.csv    the same scores as a table",
+            "cif/          receptor and input ligand coordinates in mmCIF",
+            "cif/poses/    one ligand per score row, numbered from 001",
+            "cif/complexes/ receptor with each corresponding pose",
             "",
             "Drop this zip on the Docking tab to open it again, unchanged.",
             "",
         ])
         buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        with zipfile.ZipFile(buffer, "w") as archive:
             archive.writestr("project.json", json.dumps(meta, indent=2))
             for name in ("receptor.pdbqt", "ligand.pdbqt", "poses.pdbqt"):
                 try:
@@ -376,7 +385,41 @@ class DockingHandler(BaseHTTPRequestHandler):
                 archive.write(path, name)
             archive.writestr("scores.csv", "\n".join(scores) + "\n")
             archive.writestr("README.txt", readme)
-        return buffer.getvalue()
+        return self._with_cifs(buffer.getvalue())
+
+    def _handle_export_results(self, body: dict) -> bytes:
+        raw = body.get("file_b64")
+        if not isinstance(raw, str) or not raw:
+            raise ValueError("Choose a results ZIP.")
+        return self._with_cifs(base64.b64decode(raw, validate=True))
+
+    def _with_cifs(self, data: bytes) -> bytes:
+        """Rebuild the derived CIF directory, including for older imported archives."""
+        from .cif_export import cif_files
+
+        output = io.BytesIO()
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as source, \
+                    zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as destination:
+                result = self._results_from_zip(source)
+                total = 0
+                for entry in source.infolist():
+                    path = Path(entry.filename)
+                    if entry.is_dir() or DERIVED_CIF.fullmatch(entry.filename):
+                        continue
+                    if path.anchor or ".." in path.parts or "\\" in entry.filename:
+                        raise ValueError("Invalid results ZIP path.")
+                    total += entry.file_size
+                    if total > 128 * 1024 * 1024:
+                        raise ValueError("Uncompressed archive exceeds 128 MiB.")
+                    destination.writestr(entry.filename, source.read(entry))
+                receptor = {"text": result["receptor_pdb"], "ext": result["receptor_ext"]}
+                ligand = base64.b64decode(result["files"].get("ligand.pdbqt", "")).decode("utf-8", "replace")
+                for name, text in cif_files(receptor, result["poses"], ligand):
+                    destination.writestr(name, text)
+        except (zipfile.BadZipFile, RuntimeError, EOFError, ImportError) as exc:
+            raise ValueError(f"Could not export CIF files: {exc}") from None
+        return output.getvalue()
 
     def _handle_import_results(self, body: dict) -> dict:
         raw = body.get("file_b64")
@@ -397,7 +440,7 @@ class DockingHandler(BaseHTTPRequestHandler):
         total = 0
         for entry in archive.infolist():
             name = Path(entry.filename).name
-            if entry.is_dir() or name not in expected:
+            if entry.is_dir() or name not in expected or DERIVED_CIF.fullmatch(entry.filename):
                 continue
             if name in names:
                 raise ValueError(f"Ambiguous results zip: duplicate {name}.")
@@ -620,9 +663,15 @@ class DockingHandler(BaseHTTPRequestHandler):
             raise ValueError("No readable poses in this project.")
         return {
             "project": meta,
+            "paths": _input_paths(folder),
             "receptor_pdb": pdbqt_to_pdb(receptor.read_text(encoding="utf-8", errors="ignore")),
             "poses": [pose.as_dict() for pose in poses],
         }
+
+
+def _input_paths(folder):
+    """Display only. Never put machine-specific paths in saved project metadata."""
+    return {name: str(folder / name) for name in ("receptor.pdbqt", "ligand.pdbqt")}
 
 
 def run_server(page: dict, *, host: str = "127.0.0.1", port: int = 8766,
@@ -641,6 +690,9 @@ def run_server(page: dict, *, host: str = "127.0.0.1", port: int = 8766,
     DockingHandler.work_root = work_root
     DockingHandler.projects_root = projects_root
     DockingHandler.examples = tuple(_example_projects(Path(__file__).resolve().parents[1] / "examples"))
+    for folder, project in DockingHandler.examples:
+        if project["id"] == page.get("initialExample"):
+            page["initialProject"] = {**project, "paths": _input_paths(folder)}
     DockingHandler.engine_paths = {"vina": vina, "smina": smina}
 
     try:
